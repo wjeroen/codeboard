@@ -5,7 +5,6 @@
     <string name="app_intro">CodeBoard - Intro</string>
     <string name="change_keyboard">Change Keyboard</string>
     <string name="reopen_hint">Click here to see changes</string>
-    <string name="top_row_actions">Replace arrows with cut/copy/paste shortcuts?</string>
     <string name="preview">Popup previews of characters</string>
     <string name="sound_on_keypress">Sound on keypress</string>
     <string name="vibrate_on_keypress">Vibrate on keypress</string>

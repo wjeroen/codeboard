@@ -47,6 +47,7 @@ public class KeyboardButtonView extends View {
     private PopupKeyboardView popupKeyboardView;
     private boolean popupIsGrid = false; // false = single-cell press preview, true = alternates grid
     private boolean shiftActive = false; // tracks shift so the popup can show uppercased alternates
+    private boolean underlineLabel = false; // Ctrl-lock indicator: draw a line under the label
     private float spaceDragLastX = 0f;   // last finger X while dragging the spacebar (cursor mode)
     private float spaceDragAccum = 0f;   // unspent horizontal travel toward the next cursor step
 
@@ -130,6 +131,14 @@ public class KeyboardButtonView extends View {
         float x = this.getWidth()/2;
         float y = this.getHeight()/2 + uiTheme.fontHeight/3;
         canvas.drawText(currentLabel, x, y, uiTheme.foregroundPaint);
+
+        if (underlineLabel && currentLabel != null && !currentLabel.isEmpty()){
+            // Lock indicator (Ctrl held on): a line under the label, like the caps-lock arrow's.
+            float halfText = uiTheme.foregroundPaint.measureText(currentLabel) / 2;
+            float lineY = y + uiTheme.fontHeight * 0.25f;
+            canvas.drawRect(x - halfText, lineY, x + halfText,
+                    lineY + Math.max(2f, uiTheme.fontHeight * 0.08f), uiTheme.foregroundPaint);
+        }
 
         if (key.info.cornerLabel != null){
             float pad = uiTheme.buttonBodyPadding * 2.5f;
@@ -369,8 +378,8 @@ public class KeyboardButtonView extends View {
         } else {
             // The preview cell sits in the bottom row, default column (directly above the key).
             int previewSlot = (rowCount - 1) * columns + defaultCol;
-            popupKeyboardView.configurePreview(currentLabel, currentIcon, columns, rowCount, previewSlot,
-                    cellW, cellH, originX, originY);
+            popupKeyboardView.configurePreview(currentLabel, currentIcon, underlineLabel,
+                    columns, rowCount, previewSlot, cellW, cellH, originX, originY);
         }
 
         if (popupWindow == null){
@@ -477,7 +486,12 @@ public class KeyboardButtonView extends View {
         }
     }
 
-    public void applyShiftModifier(boolean shiftPressed) {
+    /**
+     * Shift has three states, made visible on the Shift key itself (Gboard-style):
+     * off = outline arrow, one-shot = filled arrow, caps lock = filled arrow with an underline.
+     * Every other key just swaps to its shift label (letters uppercase) while shift is on.
+     */
+    public void applyShiftModifier(boolean shiftPressed, boolean capsLocked) {
         // Remember shift for every key (even ones with no shift label) so an open alternates popup
         // can display its characters uppercased to match what will actually be typed.
         this.shiftActive = shiftPressed;
@@ -487,29 +501,47 @@ public class KeyboardButtonView extends View {
                     : this.key.info.label;
             setCurrentLabel(nextLabel);
         }
+        if (key.info.code == 16) {
+            Drawable nextIcon;
+            if (capsLocked) {
+                nextIcon = getContext().getDrawable(R.drawable.ic_shift_locked_24dp);
+            } else if (shiftPressed) {
+                nextIcon = getContext().getDrawable(R.drawable.ic_shift_filled_24dp);
+            } else {
+                nextIcon = key.info.icon;
+            }
+            swapIcon(nextIcon);
+        }
     }
 
-    public void applyCtrlModifier(boolean ctrlPressed) {
+    /**
+     * Ctrl mirrors Shift's three states: off = "Ctrl", one-shot = "CTRL" (the onCtrlShow label),
+     * locked (long-press) = "CTRL" underlined.
+     */
+    public void applyCtrlModifier(boolean ctrlPressed, boolean ctrlLocked) {
         if (this.key.info.onCtrlLabel != null){
             String nextLabel = ctrlPressed
                     ? this.key.info.onCtrlLabel
                     : this.key.info.label;
             setCurrentLabel(nextLabel);
         }
+        boolean nextUnderline = ctrlLocked && key.info.code == 17;
+        if (nextUnderline != underlineLabel) {
+            underlineLabel = nextUnderline;
+            invalidate();
+            // Ctrl-lock toggles during a long-press, while the press preview is up: refresh it so
+            // the floating cell gains/loses the underline together with the key.
+            if (isPopupShowing() && !popupIsGrid) {
+                showPreviewPopup();
+            }
+        }
     }
 
-    /** Only the Shift key reacts: it swaps to the underlined caps-lock arrow while locked. */
-    public void applyCapsLock(boolean locked) {
-        if (key.info.code != 16) {
-            return;
-        }
-        Drawable nextIcon = locked
-                ? getContext().getDrawable(R.drawable.ic_caps_lock_24dp)
-                : key.info.icon;
+    private void swapIcon(Drawable nextIcon) {
         if (nextIcon != currentIcon) {
             currentIcon = nextIcon;
             invalidate();
-            // If the press preview is up (caps lock just toggled by a held long-press), refresh it
+            // If the press preview is up (state just toggled by a held long-press), refresh it
             // so the floating cell shows the new symbol you switched to.
             if (isPopupShowing() && !popupIsGrid) {
                 showPreviewPopup();
@@ -521,6 +553,11 @@ public class KeyboardButtonView extends View {
         if (nextLabel != currentLabel){
             currentLabel = nextLabel;
             this.invalidate();
+            // Keep an open press preview in sync (e.g. Ctrl's floating cell flips to CTRL the
+            // moment the key does; icon swaps already do this via swapIcon).
+            if (isPopupShowing() && !popupIsGrid) {
+                showPreviewPopup();
+            }
         }
     }
 }

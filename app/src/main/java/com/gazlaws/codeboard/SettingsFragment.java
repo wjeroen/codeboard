@@ -296,9 +296,8 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                         newValue = "+-=:*/{}+$[]";
                         keyboardPreferences.setCustomSymbolsMain2(newValue);
                         keyboardPreferences.setCustomSymbolsSym2(newValue);
-                        newValue = "&|%\\<>;',.";
-                        keyboardPreferences.setCustomSymbolsMainBottom(newValue);
-                        keyboardPreferences.setCustomSymbolsSymBottom(newValue);
+                        // The old "bottom row" symbols now live on the main page's extra rows
+                        // only; the bottom rows keep their editable comma/period defaults.
                         getPreferenceScreen().removeAll();
                         addPreferencesFromResource(R.xml.preferences);
                     }

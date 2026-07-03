@@ -25,7 +25,8 @@ public class Definitions {
     public static final int CODE_SCROLL_UP = 53745;      // one mouse-wheel-like scroll click up
     public static final int CODE_SCROLL_DOWN = 53746;    // one mouse-wheel-like scroll click down
     public static final int CODE_GHOST_MODE = 53747;     // toggle the transparent non-pushing keyboard
-    public static final int CODE_CLIPBOARD_PAGE = 53748; // open the clipboard-pins page directly
+    public static final int CODE_CLIPBOARD_PAGE = 53748; // open the clipboard page directly
+    public static final int CODE_CLIPBOARD_CLEAR = 53749; // wipe the stored clipboard history
     // Split-mode stagger inset: the home/bottom letter rows are inset by this many key-widths at
     // each outer end, and Shift/Backspace (plus the bottom row's Ctrl/Enter) grow by the same
     // amount so the columns line up. About 2/5 of a key, per the Gboard reference. One knob to tune.
@@ -40,34 +41,10 @@ public class Definitions {
         this.context = current;
     }
 
-    public void addArrowsRow(KeyboardLayoutBuilder keyboard) {
-        int CODE_ARROW_LEFT = 5000;
-        int CODE_ARROW_DOWN = 5001;
-        int CODE_ARROW_UP = 5002;
-        int CODE_ARROW_RIGHT = 5003;
-        keyboard.newRow()
-                .addKey("Esc", CODE_ESCAPE)
-                .addTabKey()
-                .addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_left_24dp), CODE_ARROW_LEFT).asRepeatable()
-                .addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_down_24dp), CODE_ARROW_DOWN).asRepeatable()
-                .addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_up_24dp), CODE_ARROW_UP).asRepeatable()
-                .addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_right_24dp), CODE_ARROW_RIGHT).asRepeatable()
-                .addKey("SYM", CODE_SYMBOLS).onCtrlShow("CLIP")
-        ;
-    }
-
-    public void addCopyPasteRow(KeyboardLayoutBuilder keyboard) {
-        keyboard.newRow()
-                .addKey("Esc", CODE_ESCAPE)
-                .addTabKey()
-                .addKey(context.getDrawable(R.drawable.ic_select_all_24dp), 53737)
-                .addKey(context.getDrawable(R.drawable.ic_cut_24dp), 53738)
-                .addKey(context.getDrawable(R.drawable.ic_copy_24dp), 53739)
-                .addKey(context.getDrawable(R.drawable.ic_paste_24dp), 53740)
-                .addKey("SYM", CODE_SYMBOLS).onCtrlShow("CLIP")
-        ;
-    }
-
+    // The old hardcoded addArrowsRow / addCopyPasteRow are gone: the action row is an editable
+    // token row per page now ("Action row" in settings, default
+    // {esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}), so both old variants are just
+    // different row texts.
 
     // --- Customizable rows with special-key tokens ----------------------------------------------
     //
@@ -113,7 +90,8 @@ public class Definitions {
     }
 
     /** Adds one parsed unit to the current row: a special key for a "{token}" unit, otherwise a
-     *  plain character key (digits keep their Gboard fraction popup). */
+     *  plain character key (digits keep their Gboard fraction popup; comma/period keep their
+     *  punctuation popups, so the bottom-row keys stay Gboard-style wherever they are placed). */
     private void addUnitKey(KeyboardLayoutBuilder keyboard, String unit) {
         if (unit.length() > 1 && unit.charAt(0) == '{') {
             addTokenKey(keyboard, unit.substring(1, unit.length() - 1).toLowerCase(Locale.ROOT));
@@ -121,6 +99,21 @@ public class Definitions {
             char aChar = unit.charAt(0);
             keyboard.addKey(aChar);
             addDigitFractionPopup(keyboard, aChar); // digits get Gboard's superscript/fraction popup
+            addPunctuationPopup(keyboard, aChar);   // comma/period get their hold popups
+        }
+    }
+
+    /** The comma/period long-press popups from the Gboard-style bottom row: comma holds for the
+     *  backtick (its corner/default) plus the IPA stress/length marks, period for the punctuation
+     *  grid. Attached to the characters, so they work in any custom row. */
+    private static void addPunctuationPopup(KeyboardLayoutBuilder kb, char c) {
+        if (c == ',') {
+            kb.withPopup(4, "`", "`", "ː", "ˈ", "ˌ");
+        } else if (c == '.') {
+            kb.withPopup(6, ",",
+                    "·", "_", "&", "%", "\"", "+",
+                    "-", ":", "@", "'", "/", ";",
+                    "(", ")", "#", "!", ",", "?");
         }
     }
 
@@ -130,7 +123,7 @@ public class Definitions {
             case "esc": kb.addKey("Esc", CODE_ESCAPE); break;
             case "tab": kb.addTabKey(); break;
             case "sym": kb.addKey("SYM", CODE_SYMBOLS).onCtrlShow("CLIP"); break;
-            case "clip": kb.addKey("CLIP", CODE_CLIPBOARD_PAGE); break;
+            case "clip": kb.addKey(context.getDrawable(R.drawable.ic_clipboard_24dp), CODE_CLIPBOARD_PAGE); break;
             case "left": kb.addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_left_24dp), 5000).asRepeatable(); break;
             case "down": kb.addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_down_24dp), 5001).asRepeatable(); break;
             case "up": kb.addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_up_24dp), 5002).asRepeatable(); break;
@@ -155,7 +148,7 @@ public class Definitions {
             case "emoji": kb.addKey(context.getDrawable(R.drawable.ic_emoji_24dp), CODE_EMOJI_PAGE); break;
             case "scrollup": kb.addKey(context.getDrawable(R.drawable.ic_scroll_up_24dp), CODE_SCROLL_UP).asRepeatable(); break;
             case "scrolldown": kb.addKey(context.getDrawable(R.drawable.ic_scroll_down_24dp), CODE_SCROLL_DOWN).asRepeatable(); break;
-            case "ghost": kb.addKey("👻", CODE_GHOST_MODE); break;
+            case "ghost": kb.addKey(context.getDrawable(R.drawable.ic_ghost_24dp), CODE_GHOST_MODE); break;
             default:
                 // f1..f12 (F1 = -6 ... F12 = -17, the existing SYM-page codes)
                 if (token.length() >= 2 && token.charAt(0) == 'f') {
@@ -171,8 +164,8 @@ public class Definitions {
         for (String unit : parseUnits(symbols)) {
             addUnitKey(keyboard, unit);
         }
-        // Split rows of up to 12 keys down the middle; longer rows stay full-width.
-        if (splitGap > 0) keyboard.splitCurrentRow(splitGap, 12);
+        // Split rows up to ~12.5 width units down the middle; wider rows stay full-width.
+        if (splitGap > 0) keyboard.splitCurrentRow(splitGap, 12.5f);
     }
 
     // Attaches Gboard's superscript + fraction long-press popup to a digit key (no-op for any other
@@ -335,20 +328,20 @@ public class Definitions {
         addLetterKey(keyboard, 'r'); addLetterKey(keyboard, 't'); addLetterKey(keyboard, 'y');
         addLetterKey(keyboard, 'u'); addLetterKey(keyboard, 'i'); addLetterKey(keyboard, 'o');
         addLetterKey(keyboard, 'p');
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
 
         keyboard.newRow();
         addLetterKey(keyboard, 'q'); addLetterKey(keyboard, 's'); addLetterKey(keyboard, 'd');
         addLetterKey(keyboard, 'f'); addLetterKey(keyboard, 'g'); addLetterKey(keyboard, 'h');
         addLetterKey(keyboard, 'j'); addLetterKey(keyboard, 'k'); addLetterKey(keyboard, 'l');
         addLetterKey(keyboard, 'm');
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
 
         keyboard.newRow().addShiftKey().withSize(shiftSize);
         addLetterKey(keyboard, 'w'); addLetterKey(keyboard, 'x'); addLetterKey(keyboard, 'c');
         addLetterKey(keyboard, 'v'); addLetterKey(keyboard, 'b'); addLetterKey(keyboard, 'n');
         keyboard.addBackspaceKey().withSize(shiftSize);
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
     }
 
     // Dvorak with the Gboard treatment (corner symbols + popups), generic midpoint split. The
@@ -360,7 +353,7 @@ public class Definitions {
         addLetterKey(keyboard, 'p'); addLetterKey(keyboard, 'y'); addLetterKey(keyboard, 'f');
         addLetterKey(keyboard, 'g'); addLetterKey(keyboard, 'c'); addLetterKey(keyboard, 'r');
         addLetterKey(keyboard, 'l');
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
 
         keyboard.newRow();
         addLetterKey(keyboard, 'a'); addLetterKey(keyboard, 'o'); addLetterKey(keyboard, 'e');
@@ -368,54 +361,30 @@ public class Definitions {
         addLetterKey(keyboard, 'h'); addLetterKey(keyboard, 't'); addLetterKey(keyboard, 'n');
         addLetterKey(keyboard, 's');
         keyboard.addBackspaceKey().withSize(shiftSize);
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
 
         keyboard.newRow().addShiftKey().withSize(shiftSize);
         addLetterKey(keyboard, 'q'); addLetterKey(keyboard, 'j'); addLetterKey(keyboard, 'k');
         addLetterKey(keyboard, 'x'); addLetterKey(keyboard, 'b'); addLetterKey(keyboard, 'm');
         addLetterKey(keyboard, 'w'); addLetterKey(keyboard, 'v'); addLetterKey(keyboard, 'z');
-        if (split) keyboard.splitCurrentRow(splitGap, 12);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
     }
 
-    public void addSymbolRows(KeyboardLayoutBuilder keyboard, float splitGap) {
-        keyboard.newRow()
-                .addKey("Home", -18)
-                .addKey("End", -19)
-                .addKey("Del", -21)
-                .addKey("PgUp", -22)
-                .addKey("PgDn", -23);
-        if (splitGap > 0) keyboard.splitCurrentRow(splitGap, 12);
-        // Row 2 mirrors the regular bottom letter row so Shift, F1-F4 and Backspace line up with
-        // Shift, z-v and Backspace when you switch pages. In split, Shift/Backspace take the stagger
-        // width and F5-F7 widen (there are only three of them between the gap and Backspace) so the
-        // right half matches and Backspace stays letter-row width.
+    /**
+     * The SYM page's F-key row: fixed Shift and Backspace at the ends (matching the letter page's
+     * bottom row), with an editable token row between them (default {f1}..{f7}). Split uses the
+     * generic midpoint split, so the columns line up approximately (not the old hand-tuned F5-F7
+     * widths, a small tradeoff for making the row editable).
+     */
+    public void addFKeyRow(KeyboardLayoutBuilder keyboard, String symbols, float splitGap) {
         boolean split = splitGap > 0;
-        float symEndKey = split ? (1.0f + SPLIT_END_SPACER) : 1.5f;
-        float symFKeyRight = split ? (4f / 3f) : 1.0f; // (5 + spacer - (1 + spacer)) / 3; the spacer cancels
-        keyboard.newRow()
-                .addShiftKey().withSize(symEndKey)
-                .addKey("F1", -6)
-                .addKey("F2", -7)
-                .addKey("F3", -8)
-                .addKey("F4", -9)
-                .addKey("F5", -10).withSize(symFKeyRight)
-                .addKey("F6", -11).withSize(symFKeyRight)
-                .addKey("F7", -12).withSize(symFKeyRight)
-                .addBackspaceKey().withSize(symEndKey);
-        if (splitGap > 0) keyboard.splitCurrentRow(splitGap, 12);
-        // The F8-F12 row carries the spacebar, so it is left whole (splitting around the bar
-        // looks odd); this is the "best effort" SYM-page split noted in TODO.
-        keyboard.newRow()
-                .addKey("Ctrl", 17).asModifier().onCtrlShow("CTRL")
-                .addKey("F8", -13)
-                .addKey("F9", -14)
-                .addKey("F10", -15)
-                .addKey(context.getDrawable(R.drawable.ic_space_bar_24dp), 32).withSize(2f)
-                .addKey("F11", -16)
-                .addKey("F12", -17)
-                .addEnterKey()
-        ;
-
+        float endKey = split ? (1.0f + SPLIT_END_SPACER) : 1.5f;
+        keyboard.newRow().addShiftKey().withSize(endKey);
+        for (String unit : parseUnits(symbols)) {
+            addUnitKey(keyboard, unit);
+        }
+        keyboard.addBackspaceKey().withSize(endKey);
+        if (split) keyboard.splitCurrentRow(splitGap, 12.5f);
     }
 
     public void addClipboardActions(KeyboardLayoutBuilder keyboard) {
@@ -426,25 +395,8 @@ public class Definitions {
                 .addKey(context.getDrawable(R.drawable.ic_paste_24dp), 53740)
                 .addKey(context.getDrawable(R.drawable.ic_undo_24dp), 53741)
                 .addKey(context.getDrawable(R.drawable.ic_redo_24dp), 53742)
+                .addKey("Clear", CODE_CLIPBOARD_CLEAR)
         ;
-    }
-
-    public void addCustomSpaceRow(KeyboardLayoutBuilder keyboard, String symbols) {
-        List<String> units = parseUnits(symbols); // same {token} support as the other custom rows
-
-        keyboard.newRow().addKey("Ctrl", 17).asModifier().onCtrlShow("CTRL");
-
-        for (int i = 0; i < (units.size() + 1) / 2; i++) {
-            addUnitKey(keyboard, units.get(i));
-            keyboard.withSize(.7f);
-        }
-        keyboard.addKey(context.getDrawable(R.drawable.ic_space_bar_24dp), 32).withSize(2f);
-        for (int i = (units.size() + 1) / 2; i < units.size(); i++) {
-            addUnitKey(keyboard, units.get(i));
-            keyboard.withSize(.7f);
-        }
-        keyboard.addEnterKey();
-
     }
 
     // Gboard-style QWERTY: every letter carries a corner symbol and a long-press popup.
@@ -457,7 +409,7 @@ public class Definitions {
     // splitGap > 0 means split: a central gap of that width (in key-widths) pushes each row into two
     // halves (for thumb typing on wide screens) and the inner letters G and V are duplicated so both
     // halves have one. When not split, small end gaps inset the home row. The bottom row
-    // (addGboardBottomRow) is added separately and never splits.
+    // (addBottomRow) is added separately and never splits.
     public static void addGboardQwertyRows(KeyboardLayoutBuilder keyboard, float splitGap) {
         boolean split = splitGap > 0;
         float centerGap = splitGap; // central split gap as a FRACTION of the row width (see addSplitGap)
@@ -515,31 +467,35 @@ public class Definitions {
                 .addBackspaceKey().withSize(shiftSize);
     }
 
-    // Bottom row for the Gboard QWERTY: Ctrl, comma, space, period, enter.
-    // Period carries the punctuation popup; comma carries the IPA stress/length marks.
-    public void addGboardBottomRow(KeyboardLayoutBuilder keyboard, float splitGap) {
-        // Bottom row laid out to line up under the bottom letter row: Ctrl sits under Shift, comma
-        // under z, period under m, Enter under Backspace. So Ctrl/Enter take the Shift/Backspace
-        // width (1 + SPLIT_END_SPACER in split, 1.5 normally) and comma/period stay letter-width
-        // (1.0); the spacebar takes the rest. The row is NOT split, so to keep those widths matching
-        // the (split) letter rows we scale to their total: the letter rows hold 2*(5 + SPLIT_END_SPACER)
-        // key-units across (1 - gap) of the width, so rowTotal = that / (1 - gap); normally it is 10.
-        // Comma's corner/hold-default is the backtick (rehomed from the old number row), IPA marks as
-        // slide alternates; period shows its comma default.
+    /**
+     * The shared bottom row (both pages): fixed Ctrl, space, and Enter, with editable token
+     * segments between Ctrl and space and between space and Enter (main page defaults: "," and
+     * "."; SYM page defaults: {f8}{f9}{f10} and {f11}{f12}). Laid out to line up under the bottom
+     * letter row: Ctrl/Enter take the Shift/Backspace width (1 + SPLIT_END_SPACER in split, 1.5
+     * normally), custom keys stay letter-width (1.0), the spacebar takes the rest. The row is NOT
+     * split; to keep the widths matching the (split) letter rows it scales to their total: the
+     * letter rows hold 2*(5 + SPLIT_END_SPACER) key-units across (1 - gap) of the width, so
+     * rowTotal = that / (1 - gap); normally it is 10.
+     */
+    public void addBottomRow(KeyboardLayoutBuilder keyboard, String leftSymbols, String rightSymbols,
+                             float splitGap) {
         boolean split = splitGap > 0;
         float ctrlEnterSize = split ? (1.0f + SPLIT_END_SPACER) : 1.5f;
         float rowTotal = split ? (2f * (5f + SPLIT_END_SPACER) / (1f - splitGap)) : 10f;
-        float spaceSize = rowTotal - 2f * ctrlEnterSize - 2f; // minus Ctrl+Enter and comma+period
+        List<String> left = parseUnits(leftSymbols);
+        List<String> right = parseUnits(rightSymbols);
+        float spaceSize = rowTotal - 2f * ctrlEnterSize - left.size() - right.size();
+        if (spaceSize < 1f) spaceSize = 1f; // overloaded row: space shrinks to a letter width, never less
         keyboard.newRow()
-                .addKey("Ctrl", 17).asModifier().onCtrlShow("CTRL").withSize(ctrlEnterSize)
-                .addKey(',').withPopup(4, "`", "`","ː","ˈ","ˌ")
-                .addKey(context.getDrawable(R.drawable.ic_space_bar_24dp), 32).withSize(spaceSize)
-                .addKey('.').withPopup(6, ",",
-                        "·","_","&","%","\"","+",
-                        "-",":","@","'","/",";",
-                        "(",")","#","!",",","?")
-                .addEnterKey().withSize(ctrlEnterSize)
-        ;
+                .addKey("Ctrl", 17).asModifier().onCtrlShow("CTRL").withSize(ctrlEnterSize);
+        for (String unit : left) {
+            addUnitKey(keyboard, unit);
+        }
+        keyboard.addKey(context.getDrawable(R.drawable.ic_space_bar_24dp), 32).withSize(spaceSize);
+        for (String unit : right) {
+            addUnitKey(keyboard, unit);
+        }
+        keyboard.addEnterKey().withSize(ctrlEnterSize);
     }
 
 }

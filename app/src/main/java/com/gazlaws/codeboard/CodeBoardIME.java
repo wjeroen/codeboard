@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -56,7 +57,6 @@ import java.util.Objects;
 import java.util.Timer;
 import java.util.TimerTask;
 
-import static android.content.ClipDescription.MIMETYPE_TEXT_PLAIN;
 import static android.view.inputmethod.InputMethodManager.HIDE_IMPLICIT_ONLY;
 import static android.view.inputmethod.InputMethodManager.HIDE_NOT_ALWAYS;
 
@@ -95,6 +95,63 @@ public class CodeBoardIME extends InputMethodService
     // How many arrow-key events one press of a {scrollup}/{scrolldown} key sends (the
     // "Scroll lines per click" setting), like the lines-per-click of a mouse wheel.
     private int scrollLines = 3;
+    // Clipboard history: every copy is recorded (newest first) and shown in the clipboard page's
+    // non-pinned slots. The listener lives as long as the IME service does.
+    private ClipboardManager.OnPrimaryClipChangedListener mClipChangedListener;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            mClipChangedListener = new ClipboardManager.OnPrimaryClipChangedListener() {
+                @Override
+                public void onPrimaryClipChanged() {
+                    recordPrimaryClip();
+                }
+            };
+            cm.addPrimaryClipChangedListener(mClipChangedListener);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null && mClipChangedListener != null) {
+            cm.removePrimaryClipChangedListener(mClipChangedListener);
+        }
+        super.onDestroy();
+    }
+
+    /**
+     * Reads the system clipboard and records its text into the stored history (dedup, capped).
+     * Skips clips flagged sensitive (password managers set that flag). Safe to call any time; the
+     * clipboard page also calls it when it opens, so history self-heals if a change was missed.
+     */
+    private void recordPrimaryClip() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) {
+                return;
+            }
+            ClipDescription desc = cm.getPrimaryClipDescription();
+            if (Build.VERSION.SDK_INT >= 24 && desc != null && desc.getExtras() != null
+                    && desc.getExtras().getBoolean("android.content.extra.IS_SENSITIVE", false)) {
+                return;
+            }
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return;
+            }
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            if (text == null || text.length() == 0) {
+                return;
+            }
+            new KeyboardPreferences(this).addClipHistory(text.toString());
+        } catch (Exception e) {
+            Log.e(getClass().getSimpleName(), "recordPrimaryClip: " + e.getMessage());
+        }
+    }
 
     @Override
     public void onKey(int primaryCode, int[] KeyCodes) {
@@ -137,6 +194,12 @@ public class CodeBoardIME extends InputMethodService
             case Definitions.CODE_CLIPBOARD_PAGE:
                 mKeyboardState = R.integer.keyboard_clipboard;
                 setInputView(onCreateInputView());
+                break;
+            case Definitions.CODE_CLIPBOARD_CLEAR:
+                new KeyboardPreferences(this).clearClipHistory();
+                if (mKeyboardState == R.integer.keyboard_clipboard) {
+                    setInputView(onCreateInputView()); // refresh the page so the slots empty out
+                }
                 break;
             case Definitions.CODE_GHOST_MODE:
                 // Toggle the transparent, non-pushing keyboard (see onComputeInsets). Rebuild the
@@ -223,7 +286,6 @@ public class CodeBoardIME extends InputMethodService
                     ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT));
                 }
                 shiftKeyUpdateView();
-                capsLockUpdateView();
                 break;
             }
 
@@ -489,7 +551,6 @@ public class CodeBoardIME extends InputMethodService
                 ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT));
             }
             shiftKeyUpdateView();
-            capsLockUpdateView();
         }
 
         if (keyCode == 17) {
@@ -676,14 +737,19 @@ public class CodeBoardIME extends InputMethodService
         }
 
         //Key Layout
-        boolean mToprow = sharedPreferences.getTopRowActions();
         String mCustomSymbolsMain = sharedPreferences.getCustomSymbolsMain();
         String mCustomSymbolsMain2 = sharedPreferences.getCustomSymbolsMain2();
         String mCustomSymbolsSym = sharedPreferences.getCustomSymbolsSym();
         String mCustomSymbolsSym2 = sharedPreferences.getCustomSymbolsSym2();
         String mCustomSymbolsSym3 = sharedPreferences.getCustomSymbolsSym3();
         String mCustomSymbolsSym4 = sharedPreferences.getCustomSymbolsSym4();
-        String mCustomSymbolsMainBottom = sharedPreferences.getCustomSymbolsMainBottom();
+        // The top action row is an editable token row per page (the SYM page defaults to {ghost}
+        // where the main page has {emoji}); the clipboard page reuses the main action row.
+        String mActionRow = mKeyboardState == R.integer.keyboard_sym
+                ? sharedPreferences.getActionRowSym()
+                : sharedPreferences.getActionRowMain();
+        String mSymNavRow = sharedPreferences.getSymNavRow();
+        String mSymFKeyRow = sharedPreferences.getSymFKeyRow();
         int mLayout = sharedPreferences.getLayoutIndex();
 
         //Need this to get resources for drawables
@@ -708,23 +774,25 @@ public class CodeBoardIME extends InputMethodService
             // needs the row count to know the key height, so count the rows this page will build.
             int numRows;
             if (mKeyboardState == R.integer.keyboard_sym) {
-                numRows = 1; // action row
+                numRows = 1; // bottom row (always present)
+                if (!mActionRow.isEmpty()) numRows++;
                 if (!mCustomSymbolsSym.isEmpty()) numRows++;
                 if (!mCustomSymbolsSym2.isEmpty()) numRows++;
                 if (!mCustomSymbolsSym3.isEmpty()) numRows++;
                 if (!mCustomSymbolsSym4.isEmpty()) numRows++;
-                numRows += mCustomSymbolsSym4.isEmpty() ? 3 : 1; // F-key rows or the custom space row
+                if (!mSymNavRow.isEmpty()) numRows++;
+                if (!mSymFKeyRow.isEmpty()) numRows++;
             } else { // normal page (clipboard never splits, so its count does not matter)
-                numRows = 1 /*action*/ + 3 /*letters*/ + 1 /*bottom*/;
+                numRows = 3 /*letters*/ + 1 /*bottom*/;
+                if (!mActionRow.isEmpty()) numRows++;
                 if (!mCustomSymbolsMain.isEmpty()) numRows++;  // customizable top row
                 if (!mCustomSymbolsMain2.isEmpty()) numRows++;
             }
             float splitGap = split ? computeSplitGapFraction(numRows, sidePadding, mSize, sizeLandscape) : 0f;
 
-            if (mToprow) {
-                definitions.addCopyPasteRow(builder);
-            } else {
-                definitions.addArrowsRow(builder);
+            // Editable action row (splits like every other row). Empty text hides it.
+            if (!mActionRow.isEmpty()) {
+                definitions.addCustomRow(builder, mActionRow, splitGap);
             }
 
             if (mKeyboardState == R.integer.keyboard_sym) {
@@ -740,16 +808,17 @@ public class CodeBoardIME extends InputMethodService
                 if (!mCustomSymbolsSym4.isEmpty()) {
                     definitions.addCustomRow(builder, mCustomSymbolsSym4, splitGap);
                 }
-                // Keep the function-key rows (F1-F12, Home/End/Del, PgUp/PgDn) whenever
-                // the fourth row is unused. Adding only a third row now augments the
-                // function keys instead of replacing them. Once a fourth row is added the
-                // keyboard gets tall enough that swapping in a plain space row makes more
-                // sense, so the original behavior is preserved in that case.
-                if (mCustomSymbolsSym4.isEmpty()) {
-                    definitions.addSymbolRows(builder, splitGap);
-                } else {
-                    definitions.addCustomSpaceRow(builder, mCustomSymbolsMainBottom);
+                // Editable navigation row (default Home/End/Del/PgUp/PgDn) and F-key row (fixed
+                // Shift/Backspace around an editable middle, default F1-F7). Empty text hides them.
+                if (!mSymNavRow.isEmpty()) {
+                    definitions.addCustomRow(builder, mSymNavRow, splitGap);
                 }
+                if (!mSymFKeyRow.isEmpty()) {
+                    definitions.addFKeyRow(builder, mSymFKeyRow, splitGap);
+                }
+                // Fixed Ctrl/space/Enter with editable segments beside the spacebar.
+                definitions.addBottomRow(builder, sharedPreferences.getSymBottomLeft(),
+                        sharedPreferences.getSymBottomRight(), splitGap);
             } else if (mKeyboardState == R.integer.keyboard_normal) {
                 // Customizable top row (the editable "Main keyboard [Top Row]", default `1234567890-=).
                 if (!mCustomSymbolsMain.isEmpty()) {
@@ -774,41 +843,58 @@ public class CodeBoardIME extends InputMethodService
                             break;
                     }
                 }
-                // Shared bottom row for all layouts: Ctrl, comma, space, period, enter.
-                definitions.addGboardBottomRow(builder, splitGap);
+                // Shared bottom row for all layouts: fixed Ctrl/space/Enter with editable
+                // segments beside the spacebar (defaults comma and period).
+                definitions.addBottomRow(builder, sharedPreferences.getMainBottomLeft(),
+                        sharedPreferences.getMainBottomRight(), splitGap);
             } else if (mKeyboardState == R.integer.keyboard_clipboard) {
                 definitions.addClipboardActions(builder);
 
-                ClipboardManager clipboard = (ClipboardManager)
-                        getSystemService(Context.CLIPBOARD_SERVICE);
-                if (clipboard.hasPrimaryClip()
-                        && clipboard.getPrimaryClipDescription().hasMimeType(MIMETYPE_TEXT_PLAIN)) {
-                    ClipData pr = clipboard.getPrimaryClip();
-                    //Android only allows one item in Clipboard
-                    String s = pr.getItemAt(0).getText().toString();
-                    builder.newRow().addKey(s);
-                } else {
-                    builder.newRow().addKey("Nothing copied").withOutputText("");
+                // Eight slots in four rows of two: pinned snippets first (marked 📌), the rest
+                // filled with clipboard history (newest first; the live clipboard is folded in
+                // when the page opens). Pins are set in settings; history records every copy.
+                recordPrimaryClip();
+                java.util.ArrayList<String> pins = new java.util.ArrayList<>();
+                for (String pin : new String[]{
+                        sharedPreferences.getPin1(), sharedPreferences.getPin2(),
+                        sharedPreferences.getPin3(), sharedPreferences.getPin4(),
+                        sharedPreferences.getPin5(), sharedPreferences.getPin6(),
+                        sharedPreferences.getPin7()}) {
+                    if (pin != null && !pin.isEmpty()) {
+                        pins.add(pin);
+                    }
                 }
-                builder.addKey(sharedPreferences.getPin1());
-                builder.newRow()
-                        .addKey(sharedPreferences.getPin2())
-                        .addKey(sharedPreferences.getPin3());
-                builder.newRow()
-                        .addKey(sharedPreferences.getPin4())
-                        .addKey(sharedPreferences.getPin5());
-                builder.newRow()
-                        .addKey(sharedPreferences.getPin6())
-                        .addKey(sharedPreferences.getPin7());
+                final int slotCount = 8;
+                java.util.ArrayList<String> slots = new java.util.ArrayList<>(pins);
+                for (String h : sharedPreferences.getClipHistory()) {
+                    if (slots.size() >= slotCount) {
+                        break;
+                    }
+                    if (!pins.contains(h)) {
+                        slots.add(h);
+                    }
+                }
+                for (int i = 0; i < slotCount; i += 2) {
+                    builder.newRow();
+                    for (int j = i; j < i + 2; j++) {
+                        if (j < slots.size()) {
+                            builder.addKey(slots.get(j));
+                            if (j < pins.size()) {
+                                builder.withCornerLabel("📌"); // pinned, not history
+                            }
+                        } else {
+                            builder.addKey("").withOutputText(""); // empty slot
+                        }
+                    }
+                }
             }
 
             Collection<Key> keyboardLayout = builder.build();
             mCurrentKeyboardLayoutView = mKeyboardUiFactory.createKeyboardView(this, keyboardLayout);
-            // A freshly built keyboard starts with the plain Shift arrow; re-apply caps lock so the
-            // underline shows if it was already on.
-            if (shiftLock) {
-                mCurrentKeyboardLayoutView.applyCapsLock(true);
-            }
+            // A freshly built keyboard starts in the resting state; re-apply the current
+            // shift/caps-lock and ctrl/ctrl-lock so the icons and labels match.
+            mCurrentKeyboardLayoutView.applyShiftModifier(shift, shiftLock);
+            mCurrentKeyboardLayoutView.applyCtrlModifier(ctrl, ctrlLock);
             mCurrentKeyboardLayoutView.setAlpha(ghostMode ? ghostOpacity : 1f);
             return mCurrentKeyboardLayoutView;
 
@@ -833,19 +919,13 @@ public class CodeBoardIME extends InputMethodService
 
     public void controlKeyUpdateView() {
         if (mCurrentKeyboardLayoutView != null) {
-            mCurrentKeyboardLayoutView.applyCtrlModifier(ctrl);
+            mCurrentKeyboardLayoutView.applyCtrlModifier(ctrl, ctrlLock);
         }
     }
 
     public void shiftKeyUpdateView() {
         if (mCurrentKeyboardLayoutView != null) {
-            mCurrentKeyboardLayoutView.applyShiftModifier(shift);
-        }
-    }
-
-    public void capsLockUpdateView() {
-        if (mCurrentKeyboardLayoutView != null) {
-            mCurrentKeyboardLayoutView.applyCapsLock(shiftLock);
+            mCurrentKeyboardLayoutView.applyShiftModifier(shift, shiftLock);
         }
     }
 
@@ -896,8 +976,17 @@ public class CodeBoardIME extends InputMethodService
             View decor = getWindow() != null && getWindow().getWindow() != null
                     ? getWindow().getWindow().getDecorView() : null;
             int height = decor != null ? decor.getHeight() : 0;
-            outInsets.contentTopInsets = height;
-            outInsets.visibleTopInsets = height;
+            // The system navigation bar (the dismiss/switch-keyboard strip) stays opaque, the
+            // system draws it and an IME cannot make it see-through here. So reserve exactly that
+            // strip: the app is resized by the bar's height and nothing can hide behind it, while
+            // the transparent keyboard above it still overlaps the app without pushing it.
+            int navBarInset = 0;
+            if (decor != null && decor.getRootWindowInsets() != null) {
+                navBarInset = decor.getRootWindowInsets().getSystemWindowInsetBottom();
+            }
+            int inset = Math.max(0, height - navBarInset);
+            outInsets.contentTopInsets = inset;
+            outInsets.visibleTopInsets = inset;
             outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_FRAME;
         }
     }

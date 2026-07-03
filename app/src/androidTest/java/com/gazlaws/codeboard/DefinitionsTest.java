@@ -18,21 +18,41 @@ import static junit.framework.TestCase.assertTrue;
 public class DefinitionsTest {
 
     @Test
-    public void addArrowsRow_producesValidResult() throws KeyboardLayoutException {
-
+    public void addCustomRow_actionRowTokens_producesValidResult() throws KeyboardLayoutException {
         Context appContext = ApplicationProvider.getApplicationContext();
         Definitions definitions = new Definitions(appContext);
         KeyboardLayoutBuilder builder = builder();
-        definitions.addArrowsRow(builder);
+        // The default action row: every unit is a special-key token.
+        definitions.addCustomRow(builder,
+                "{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}", 0f);
         validate(builder);
     }
 
     @Test
-    public void addCopyPasteRow() throws KeyboardLayoutException {
+    public void addCustomRow_literalBracesStayLiteral() throws KeyboardLayoutException {
         Context appContext = ApplicationProvider.getApplicationContext();
         Definitions definitions = new Definitions(appContext);
         KeyboardLayoutBuilder builder = builder();
-        definitions.addCopyPasteRow(builder);
+        // The default SYM row 2: lone/unknown braces must stay ordinary character keys.
+        definitions.addCustomRow(builder, "\\|/[]{}<>:", 0f);
+        validate(builder);
+    }
+
+    @Test
+    public void addBottomRow_producesValidResult() throws KeyboardLayoutException {
+        Context appContext = ApplicationProvider.getApplicationContext();
+        Definitions definitions = new Definitions(appContext);
+        KeyboardLayoutBuilder builder = builder();
+        definitions.addBottomRow(builder, ",", ".", 0f);
+        validate(builder);
+    }
+
+    @Test
+    public void addFKeyRow_producesValidResult() throws KeyboardLayoutException {
+        Context appContext = ApplicationProvider.getApplicationContext();
+        Definitions definitions = new Definitions(appContext);
+        KeyboardLayoutBuilder builder = builder();
+        definitions.addFKeyRow(builder, "{f1}{f2}{f3}{f4}{f5}{f6}{f7}", 0f);
         validate(builder);
     }
 
