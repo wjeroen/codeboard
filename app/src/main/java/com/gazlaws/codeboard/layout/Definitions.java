@@ -122,7 +122,12 @@ public class Definitions {
         switch (token) {
             case "esc": kb.addKey("Esc", CODE_ESCAPE); break;
             case "tab": kb.addTabKey(); break;
-            case "sym": kb.addKey("SYM", CODE_SYMBOLS).onCtrlShow("CLIP"); break;
+            case "sym":
+                // "SYM" normally; while Ctrl is held it becomes the clipboard icon (Ctrl+SYM opens
+                // the clipboard page), matching the dedicated {clip} key's icon.
+                kb.addKey("SYM", CODE_SYMBOLS)
+                        .onCtrlShowIcon(context.getDrawable(R.drawable.ic_clipboard_24dp));
+                break;
             case "clip": kb.addKey(context.getDrawable(R.drawable.ic_clipboard_24dp), CODE_CLIPBOARD_PAGE); break;
             case "left": kb.addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_left_24dp), 5000).asRepeatable(); break;
             case "down": kb.addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_down_24dp), 5001).asRepeatable(); break;

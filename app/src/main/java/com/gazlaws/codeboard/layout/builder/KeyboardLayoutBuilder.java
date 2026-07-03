@@ -184,6 +184,12 @@ public class KeyboardLayoutBuilder {
         return this;
     }
 
+    /** While Ctrl is held, show this icon instead of the label (e.g. SYM -> clipboard icon). */
+    public KeyboardLayoutBuilder onCtrlShowIcon(Drawable icon){
+        currentKey.onCtrlIcon = icon;
+        return this;
+    }
+
     public KeyboardLayoutBuilder onShiftUppercase() {
         return onShiftShow(currentKey.label.toUpperCase());
     }

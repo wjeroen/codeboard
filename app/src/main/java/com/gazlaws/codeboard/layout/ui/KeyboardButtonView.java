@@ -519,7 +519,12 @@ public class KeyboardButtonView extends View {
      * locked (long-press) = "CTRL" underlined.
      */
     public void applyCtrlModifier(boolean ctrlPressed, boolean ctrlLocked) {
-        if (this.key.info.onCtrlLabel != null){
+        if (this.key.info.onCtrlIcon != null){
+            // Swap to an icon while Ctrl is held (SYM -> clipboard icon), blanking the text label
+            // so the icon and the "SYM" text don't overlap.
+            swapIcon(ctrlPressed ? this.key.info.onCtrlIcon : this.key.info.icon);
+            setCurrentLabel(ctrlPressed ? "" : this.key.info.label);
+        } else if (this.key.info.onCtrlLabel != null){
             String nextLabel = ctrlPressed
                     ? this.key.info.onCtrlLabel
                     : this.key.info.label;

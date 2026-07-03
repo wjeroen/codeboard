@@ -17,11 +17,20 @@ actually works (architecture, codebase map, build and install) is in the
 ## Current Sprint
 
 ### High Priority
-- [ ] **On-device check of the v6.2.x batch** (built and unit-tested, but the phone was
-      detached): clipboard history recording + the 8-slot page + Clear key, the three-state
-      Shift/Ctrl visuals (filled arrow, underlines, matching press previews), the editable
-      action/nav/F-key/bottom rows, the action row splitting, and ghost mode now reserving
-      the navigation-bar strip.
+- [ ] **Decide the narrow-screen label strategy** (deferred, needs the user's pick). On the
+      cover screen (~344dp, single non-split keyboard) multi-letter labels (SYM, CLIP, Home,
+      PgUp, PgDn, Ctrl, Clear, F10) are wider than their keys and get clipped. Per-key auto-fit
+      was prototyped (shrink each label to fit) and REJECTED as too ragged (mixed text sizes in
+      one row). Front-runners: (1) give the pure-action keys real icons (PgUp/PgDn already have
+      the scroll double-chevron icons; Home/End can be first/last-page bars; Del has no clean
+      icon), plus a quiet auto-fit floor for the leftovers; or (2) one consistent smaller font
+      for every 2+ character label (Gboard "?123" style). See the chat discussion.
+- [ ] **On-device check of the rest of the v6.2.x batch** on BOTH screens (see the
+      [Fold4 testing memory] for the two display ids and the wm-size narrow-screen trick):
+      clipboard history recording + the 8-slot page + Clear key, the editable
+      action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
+      the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
+      the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
 - [ ] Install the CI-built `codeboard-debug` APK on a real device and smoke-test
       the two never-run app changes (Backup export/import, third SYM row fix).
       The CI build is green; this is the on-device check.
@@ -74,6 +83,18 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Ctrl = Shift parity, clipboard icon, reverted auto-fit** (2026-07-03, v6.2.2):
+      - **Ctrl now behaves exactly like Shift**: the same three-state tap logic (tap = one-shot,
+        double-tap = lock, tap-while-locked = clear, long-press = lock). Previously Ctrl only
+        locked via long-press and a tap-while-locked did nothing. Both share one
+        `MODIFIER_DOUBLE_TAP_MS` constant and mirror-image `onKey` blocks. Confirmed on device.
+      - **SYM key shows the clipboard icon while Ctrl is held** (matching the `{clip}` key),
+        instead of the text "CLIP". New `KeyInfo.onCtrlIcon` + `onCtrlShowIcon()`; the view
+        blanks the label and swaps the icon in `applyCtrlModifier`. The Ctrl key itself still
+        shows text "CTRL". Confirmed on device.
+      - **Reverted the per-key label auto-fit** (prototyped in this session, never committed):
+        it shrank each over-wide label to fit, which looked ragged. The narrow-screen label
+        overflow is now a deferred decision (see High Priority).
 - [x] **Full-row customization, clipboard history, three-state Shift/Ctrl** (2026-07-03, v6.2.x):
       - **Every row is an editable token row now**: the per-page action rows (defaults
         `{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`, the SYM page swaps {emoji}

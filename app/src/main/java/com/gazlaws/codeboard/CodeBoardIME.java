@@ -85,9 +85,11 @@ public class CodeBoardIME extends InputMethodService
     // Minimum split centre-gap, as a fraction of the keyboard width, on screens too narrow to hit
     // the max-half-width cap. 0.2 matches the old key-width minimum (2.5 of a ~12.5-unit letter row).
     private static final float MIN_SPLIT_GAP_FRACTION = 0.2f;
-    // Two Shift taps within this window (ms) toggle caps lock, like Gboard.
-    private static final long SHIFT_DOUBLE_TAP_MS = 300;
+    // Two taps of a modifier key (Shift or Ctrl) within this window (ms) toggle its lock, like
+    // Gboard's caps lock. Shift and Ctrl share the exact same tap/lock logic (see onKey).
+    private static final long MODIFIER_DOUBLE_TAP_MS = 300;
     private long mLastShiftTapMs = 0;
+    private long mLastCtrlTapMs = 0;
     // Ghost mode ({ghost} key): the keyboard turns highly transparent and stops pushing the app's
     // content up (see onComputeInsets). Session state, reset when the IME service restarts.
     private boolean ghostMode = false;
@@ -241,28 +243,42 @@ public class CodeBoardIME extends InputMethodService
                 shiftKeyUpdateView();
                 break;
 
-            case 17: //KEYCODE_CTRL_LEFT:
-                // emulates a press down of the ctrl key
-                if (!ctrlLock && !ctrl) {
-                    //Simple ctrl to true
-                    ctrl = true;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
-                } else if (!ctrlLock && ctrl) {
-                    //Simple remove ctrl
+            case 17: { //KEYCODE_CTRL_LEFT
+                // Ctrl uses the SAME three-state logic as Shift (below): tap = one-shot, two quick
+                // taps = lock, a tap while locked clears it, long-press also locks (onKeyLongPress).
+                long nowCtrl = SystemClock.uptimeMillis();
+                boolean ctrlDoubleTap = (nowCtrl - mLastCtrlTapMs) < MODIFIER_DOUBLE_TAP_MS;
+                mLastCtrlTapMs = nowCtrl;
+                if (ctrlLock) {
+                    // Ctrl lock on: a tap turns it (and ctrl) off.
+                    ctrlLock = false;
                     ctrl = false;
                     ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT));
+                } else if (ctrlDoubleTap) {
+                    // Two quick taps engage ctrl lock.
+                    ctrlLock = true;
+                    if (!ctrl) {
+                        ctrl = true;
+                        ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
+                    }
+                } else if (ctrl) {
+                    // Single tap while ctrl is on: drop ctrl.
+                    ctrl = false;
+                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT));
+                } else {
+                    // Single tap: one-shot ctrl.
+                    ctrl = true;
+                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
                 }
-                //else if (ctrl && ctrlLock) {
-                //Stay ctrled if previously ctrled
-                //}
                 controlKeyUpdateView();
                 break;
+            }
 
             case 16: { //KEYCODE_SHIFT_LEFT
                 // Tap = one-shot shift; two quick taps = caps lock (like Gboard); a tap while
                 // caps-locked clears it. Long-press also toggles caps lock (see onKeyLongPress).
                 long nowShift = SystemClock.uptimeMillis();
-                boolean shiftDoubleTap = (nowShift - mLastShiftTapMs) < SHIFT_DOUBLE_TAP_MS;
+                boolean shiftDoubleTap = (nowShift - mLastShiftTapMs) < MODIFIER_DOUBLE_TAP_MS;
                 mLastShiftTapMs = nowShift;
                 if (shiftLock) {
                     // Caps lock on: a tap turns it (and shift) off.

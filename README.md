@@ -61,11 +61,12 @@ deciding whether to switch, this is what to expect:
   widen to match, so the columns line up). The centre gap is the same width on every row and grows
   on very wide screens, where each half stops at 5 key-heights so the keys stay near your thumbs.
   The left/right margin is adjustable (**Split side margin (%)**, default 5).
-- **Three-state Shift and Ctrl** (Gboard-style): Shift shows an outline arrow when
-  off, a filled arrow while one-shot shifted, and a filled arrow with an underline
-  while caps-locked (double-tap or long-press to lock). Ctrl mirrors it: "Ctrl",
-  "CTRL" while one-shot, underlined "CTRL" while locked (long-press to lock). The
-  bottom row is symmetric (equal-width Ctrl and Enter).
+- **Three-state Shift and Ctrl** (Gboard-style), with Ctrl behaving exactly like
+  Shift: tap for a one-shot, double-tap or long-press to lock, tap again to clear.
+  Shift shows an outline arrow when off, a filled arrow while one-shot, and a
+  filled arrow with an underline while caps-locked. Ctrl mirrors it: "Ctrl", then
+  "CTRL" while one-shot, then underlined "CTRL" while locked. The bottom row is
+  symmetric (equal-width Ctrl and Enter).
 - **Nearly every row is customizable**: the top action row, the extra symbol rows,
   the SYM page's navigation and F-key rows, and the bottom-row segments beside the
   spacebar are all plain text settings that accept `{token}`s (`{esc}`, arrows,
@@ -229,14 +230,16 @@ committed, always keep that in secrets.
 - **SYM key:** switches between the main page and the symbol pages.
 - **Ctrl+SYM (or a `{clip}` key):** opens the clipboard page: 8 slots holding your
   pinned snippets first (marked 📌, set in settings) and your most recent copies in
-  the rest; the Clear key wipes the history.
-- **Top action row:** editable per page in settings; the default is Esc, Tab,
+  the rest, with a Clear key to wipe the history. While Ctrl is held the SYM key
+  itself turns into the clipboard icon, matching the `{clip}` key.
+- **Top action row:** editable per page in settings. The default is Esc, Tab,
   emoji (ghost on the SYM page), arrows, settings, SYM.
-- **Shift / Ctrl are three-state:** tap for one key press, lock to keep them on.
-  Shift shows an outline arrow when off, a **filled arrow** while one-shot, and a
-  filled arrow **with an underline** while caps-locked (**double-tap or long-press
-  Shift** to lock; a single tap clears it). Ctrl shows "Ctrl", then "CTRL" while
-  one-shot, and an underlined "CTRL" while locked (**long-press Ctrl** to lock).
+- **Shift and Ctrl are three-state and behave identically:** tap for one key press,
+  lock to keep them on, tap again to clear. Shift shows an outline arrow when off, a
+  **filled arrow** while one-shot, and a filled arrow **with an underline** while
+  caps-locked. Ctrl shows "Ctrl", then "CTRL" while one-shot, then an underlined
+  "CTRL" while locked. Both lock the same two ways: **double-tap** the key, or
+  **long-press** it.
 - **Drag the Spacebar** left/right to move the cursor character by character, with a
   haptic tick per character (a plain tap still types a space). This replaced the old
   space long-press IME picker.
@@ -535,7 +538,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | Application ID | `com.gazlaws.codeboard.fork` (distinct from the original `com.gazlaws.codeboard`, so both can be installed side by side) |
 | App name | "CodeBoard Fork" (placeholder, rename in `res/values/strings.xml`) |
-| Version | 6.2.1 (versionCode 26) |
+| Version | 6.2.2 (versionCode 27) |
 | Min SDK | 23 (Android 6.0) |
 | Target SDK | 35 |
 | Compile SDK | 34 |
