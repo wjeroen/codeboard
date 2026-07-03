@@ -31,10 +31,28 @@ actually works (architecture, codebase map, build and install) is in the
       action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
       the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
       the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
+- [ ] **Characterization tests before the risky refactor steps** (SAFETY NET; gates the risky
+      parts of the refactor item below). "Characterization test" = a test that pins down what the
+      code does TODAY, so a refactor that is supposed to change nothing trips a red light the
+      moment it changes a result. Write these only for the pieces that are actually pure and
+      JVM-testable:
+      - Split engine: extend `KeyboardLayoutRowBuilderTest` to cover `buildSplit` /
+        `insertMidpointGap` (gap width, equal half widths, where the marker lands). Protects any
+        row / split unification (incl. the letter-row stagger item).
+      - Token parser: `Definitions.parseUnits` (tokens vs literal chars vs lone/unknown braces).
+        Pure and easy. Protects the row-customization logic.
+      - Modifier state machine: FIRST pull the pure decision (given state + tap -> next state) out
+        of `CodeBoardIME.onKey` cases 16/17, THEN unit-test it. That extraction IS step one of the
+        Shift/Ctrl merge, not separate work.
+      (Prefs serialization is testable too but needs Robolectric or an instrumented test for
+      SharedPreferences, so it is lower priority.)
 - [ ] **Consolidate duplicated / consistency-sensitive logic** (code health, the structural
-      half of the fix for the "changes only land in one spot" pattern). Do it INCREMENTALLY and
-      verify each step on device: there is almost no automated test net, so a slip can break
-      behaviour silently. Best candidates, highest value first:
+      half of the fix for the "changes only land in one spot" pattern). **CONDITIONAL:** the
+      logic-heavy steps that can silently break (step 1, the Shift/Ctrl state machine, and any
+      row/split unification such as the letter-row stagger) must wait until the characterization
+      tests above exist. The trivial mechanical steps (step 2 theme dedup, step 3 view-method
+      sharing) do NOT need tests first, just an on-device check. Do it INCREMENTALLY and verify
+      each step on device. Best candidates, highest value first:
       1. Shift vs Ctrl tap/lock logic in `CodeBoardIME.onKey` (cases 16 and 17) are now mirror
          images. Extract one `handleModifierTap(isShift)` so they can never drift again (this is
          the block that has bitten us repeatedly).
