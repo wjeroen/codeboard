@@ -48,6 +48,13 @@ public class KeyInfo {
     public String onCtrlLabel;
 
     /**
+     * When control modifier is pressed, show this icon instead of the label (e.g. the SYM key
+     * shows the clipboard icon while Ctrl is held, matching the {clip} key). Takes precedence
+     * over onCtrlLabel when set.
+     */
+    public Drawable onCtrlIcon;
+
+    /**
      * Drawable is shown on the keyboard
      */
     public Drawable icon;
