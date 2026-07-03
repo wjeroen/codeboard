@@ -31,6 +31,21 @@ actually works (architecture, codebase map, build and install) is in the
       action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
       the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
       the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
+- [ ] **Consolidate duplicated / consistency-sensitive logic** (code health, the structural
+      half of the fix for the "changes only land in one spot" pattern). Do it INCREMENTALLY and
+      verify each step on device: there is almost no automated test net, so a slip can break
+      behaviour silently. Best candidates, highest value first:
+      1. Shift vs Ctrl tap/lock logic in `CodeBoardIME.onKey` (cases 16 and 17) are now mirror
+         images. Extract one `handleModifierTap(isShift)` so they can never drift again (this is
+         the block that has bitten us repeatedly).
+      2. `setThemeByIndex` is copy-pasted in `CodeBoardIME` and `SettingsFragment` (same 7-case
+         switch). Move it to one place (e.g. `ThemeDefinitions.byIndex(int)`).
+      3. `applyShiftModifier` / `applyCtrlModifier` in `KeyboardButtonView` are parallel; share
+         the common parts, keep the icon-vs-label difference.
+      LEAVE the four per-layout row methods duplicated on purpose (they differ by design; the
+      per-layout arrangement is a wanted seam, see the QWERTY/AZERTY/Dvorak/QWERTZ items). Rule:
+      unify what is the same by accident, keep what is different on purpose. Not urgent (the app
+      works), so never let it jump ahead of an actual bug.
 - [ ] Install the CI-built `codeboard-debug` APK on a real device and smoke-test
       the two never-run app changes (Backup export/import, third SYM row fix).
       The CI build is green; this is the on-device check.
