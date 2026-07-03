@@ -101,6 +101,24 @@ public class KeyboardLayoutBuilder {
         return this;
     }
 
+    /** For split keyboards: a central gap that reserves a FIXED fraction of the row width (so the
+     *  gap is identical on every row, regardless of key count) and splits the row into independent
+     *  left/right halves. {@code fraction} is the gap width as a fraction of the row width. */
+    public KeyboardLayoutBuilder addSplitGap(float fraction)
+    {
+        if (currentRow == null){
+            newRow();
+        }
+        currentKey = new KeyInfo();
+        currentKey.label = "";
+        currentKey.code = 0;
+        currentKey.size = fraction;
+        currentKey.isSpacer = true;
+        currentKey.isSplitGap = true;
+        currentRow.addKey(currentKey);
+        return this;
+    }
+
     public KeyboardLayoutBuilder asRepeatable(boolean repeat){
         currentKey.isRepeatable = repeat;
         return this;
@@ -166,6 +184,12 @@ public class KeyboardLayoutBuilder {
         return this;
     }
 
+    /** While Ctrl is held, show this icon instead of the label (e.g. SYM -> clipboard icon). */
+    public KeyboardLayoutBuilder onCtrlShowIcon(Drawable icon){
+        currentKey.onCtrlIcon = icon;
+        return this;
+    }
+
     public KeyboardLayoutBuilder onShiftUppercase() {
         return onShiftShow(currentKey.label.toUpperCase());
     }
@@ -177,17 +201,20 @@ public class KeyboardLayoutBuilder {
     }
 
     public KeyboardLayoutBuilder addShiftKey(){
-        // Up-arrow icon (Gboard-style) instead of "Shft" text, so it can match the backspace
-        // key's width for a symmetric bottom letter row.
-        return addKey(context.getDrawable(R.drawable.ic_keyboard_arrow_up_24dp), 16)
+        // Gboard-style shift arrow with three visual states: this outline while off, the filled
+        // variant while one-shot shifted, the filled+underline variant while caps-locked (the
+        // swaps happen in KeyboardButtonView.applyShiftModifier).
+        return addKey(context.getDrawable(R.drawable.ic_shift_24dp), 16)
             .asModifier().withSize(1.5f);
     }
 
-    /** For split keyboards: insert a central gap at the midpoint of the current row's keys (no-op
-     *  outside 2..maxKeys keys). Used to split symbol/custom rows that have no manual split. */
-    public KeyboardLayoutBuilder splitCurrentRow(float gap, int maxKeys){
+    /** For split keyboards: insert a central split marker at the width midpoint of the current row
+     *  (no-op for rows wider than maxUnits summed key sizes). Used to split symbol/custom rows that
+     *  have no manual split. {@code gapFraction} is the gap width as a fraction of the row width
+     *  (same on every row). */
+    public KeyboardLayoutBuilder splitCurrentRow(float gapFraction, float maxUnits){
         if (currentRow != null){
-            currentRow.insertMidpointGap(gap, maxKeys);
+            currentRow.insertMidpointGap(gapFraction, maxUnits);
         }
         return this;
     }
@@ -222,6 +249,12 @@ public class KeyboardLayoutBuilder {
     /** Punctuation keys (comma/period): a popup but no corner symbol. */
     public KeyboardLayoutBuilder withPopupNoCorner(int columns, String defaultChar, String... chars){
         setPopup(columns, defaultChar, chars);
+        return this;
+    }
+
+    /** A corner symbol without a popup (e.g. the 📌 marker on pinned clipboard slots). */
+    public KeyboardLayoutBuilder withCornerLabel(String label){
+        currentKey.cornerLabel = label;
         return this;
     }
 }

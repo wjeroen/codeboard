@@ -17,6 +17,53 @@ actually works (architecture, codebase map, build and install) is in the
 ## Current Sprint
 
 ### High Priority
+- [ ] **Decide the narrow-screen label strategy** (deferred, needs the user's pick). On the
+      cover screen (~344dp, single non-split keyboard) multi-letter labels (SYM, CLIP, Home,
+      PgUp, PgDn, Ctrl, Clear, F10) are wider than their keys and get clipped. Per-key auto-fit
+      was prototyped (shrink each label to fit) and REJECTED as too ragged (mixed text sizes in
+      one row). Front-runners: (1) give the pure-action keys real icons (PgUp/PgDn already have
+      the scroll double-chevron icons; Home/End can be first/last-page bars; Del has no clean
+      icon), plus a quiet auto-fit floor for the leftovers; or (2) one consistent smaller font
+      for every 2+ character label (Gboard "?123" style). See the chat discussion.
+- [ ] **On-device check of the rest of the v6.2.x batch** on BOTH screens (see the
+      [Fold4 testing memory] for the two display ids and the wm-size narrow-screen trick):
+      clipboard history recording + the 8-slot page + Clear key, the editable
+      action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
+      the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
+      the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
+- [ ] **Characterization tests before the risky refactor steps** (SAFETY NET; gates the risky
+      parts of the refactor item below). "Characterization test" = a test that pins down what the
+      code does TODAY, so a refactor that is supposed to change nothing trips a red light the
+      moment it changes a result. Write these only for the pieces that are actually pure and
+      JVM-testable:
+      - Split engine: extend `KeyboardLayoutRowBuilderTest` to cover `buildSplit` /
+        `insertMidpointGap` (gap width, equal half widths, where the marker lands). Protects any
+        row / split unification (incl. the letter-row stagger item).
+      - Token parser: `Definitions.parseUnits` (tokens vs literal chars vs lone/unknown braces).
+        Pure and easy. Protects the row-customization logic.
+      - Modifier state machine: FIRST pull the pure decision (given state + tap -> next state) out
+        of `CodeBoardIME.onKey` cases 16/17, THEN unit-test it. That extraction IS step one of the
+        Shift/Ctrl merge, not separate work.
+      (Prefs serialization is testable too but needs Robolectric or an instrumented test for
+      SharedPreferences, so it is lower priority.)
+- [ ] **Consolidate duplicated / consistency-sensitive logic** (code health, the structural
+      half of the fix for the "changes only land in one spot" pattern). **CONDITIONAL:** the
+      logic-heavy steps that can silently break (step 1, the Shift/Ctrl state machine, and any
+      row/split unification such as the letter-row stagger) must wait until the characterization
+      tests above exist. The trivial mechanical steps (step 2 theme dedup, step 3 view-method
+      sharing) do NOT need tests first, just an on-device check. Do it INCREMENTALLY and verify
+      each step on device. Best candidates, highest value first:
+      1. Shift vs Ctrl tap/lock logic in `CodeBoardIME.onKey` (cases 16 and 17) are now mirror
+         images. Extract one `handleModifierTap(isShift)` so they can never drift again (this is
+         the block that has bitten us repeatedly).
+      2. `setThemeByIndex` is copy-pasted in `CodeBoardIME` and `SettingsFragment` (same 7-case
+         switch). Move it to one place (e.g. `ThemeDefinitions.byIndex(int)`).
+      3. `applyShiftModifier` / `applyCtrlModifier` in `KeyboardButtonView` are parallel; share
+         the common parts, keep the icon-vs-label difference.
+      LEAVE the four per-layout row methods duplicated on purpose (they differ by design; the
+      per-layout arrangement is a wanted seam, see the QWERTY/AZERTY/Dvorak/QWERTZ items). Rule:
+      unify what is the same by accident, keep what is different on purpose. Not urgent (the app
+      works), so never let it jump ahead of an actual bug.
 - [ ] Install the CI-built `codeboard-debug` APK on a real device and smoke-test
       the two never-run app changes (Backup export/import, third SYM row fix).
       The CI build is green; this is the on-device check.
@@ -32,6 +79,22 @@ actually works (architecture, codebase map, build and install) is in the
       the default cell should sit (Gboard puts it nearest the key's screen position).
 
 ### Features to Implement
+
+> 🧭 **Roadmap note (updated 2026-07-02):** the token **foundation has landed** (see Completed
+> Recently), along with the Settings button, the Emoji page, scroll keys, and ghost mode. The
+> remaining button features below now really are "register one more button".
+
+- [ ] **AI reword + an AI-prompts page** (copy DictateKeyboard's functionality but in our own UI:
+      send the selected text to an LLM with the user's own API key, paste back the result; plus a
+      page of preset prompt buttons). Pull the current Claude API details when building it.
+- [ ] **Suggested-word button**: a SINGLE button (not a suggestion strip) showing the correction
+      from Android's spellcheck, so a tap fixes "wont"->"won't", "pottoes"->"potatoes".
+- [ ] **Visual row-builder UI** (the "deluxe" version of the token foundation): a settings screen
+      that builds a custom row by picking keys from a palette instead of typing `{tokens}`.
+- [ ] **Apply the split stagger to QWERTZ / AZERTY / Dvorak** once QWERTY is confirmed good on a
+      device. QWERTY has the hand-tuned 0.4 inset; the others currently split without it. Doing this
+      also brings their bottom row (Ctrl/comma/period/Enter) into line, since the shared bottom row
+      is now sized to the staggered Shift/Backspace width.
 - [ ] **Feature E: clipboard history** (medium-large, not yet designed). Replace the
       current fixed setup (7 manually-set pins plus the single current clipboard) with a
       real, growing history of recently copied items you can scroll and paste from on the
@@ -53,6 +116,96 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Ctrl = Shift parity, clipboard icon, reverted auto-fit** (2026-07-03, v6.2.2):
+      - **Ctrl now behaves exactly like Shift**: the same three-state tap logic (tap = one-shot,
+        double-tap = lock, tap-while-locked = clear, long-press = lock). Previously Ctrl only
+        locked via long-press and a tap-while-locked did nothing. Both share one
+        `MODIFIER_DOUBLE_TAP_MS` constant and mirror-image `onKey` blocks. Confirmed on device.
+      - **SYM key shows the clipboard icon while Ctrl is held** (matching the `{clip}` key),
+        instead of the text "CLIP". New `KeyInfo.onCtrlIcon` + `onCtrlShowIcon()`; the view
+        blanks the label and swaps the icon in `applyCtrlModifier`. The Ctrl key itself still
+        shows text "CTRL". Confirmed on device.
+      - **Reverted the per-key label auto-fit** (prototyped in this session, never committed):
+        it shrank each over-wide label to fit, which looked ragged. The narrow-screen label
+        overflow is now a deferred decision (see High Priority).
+- [x] **Full-row customization, clipboard history, three-state Shift/Ctrl** (2026-07-03, v6.2.x):
+      - **Every row is an editable token row now**: the per-page action rows (defaults
+        `{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`, the SYM page swaps {emoji}
+        for {ghost}), the SYM nav row ({home}{end}{del}{pgup}{pgdn}), the F-key row between the
+        fixed Shift/Backspace ({f1}..{f7}), and the bottom-row segments between Ctrl-space and
+        space-Enter on BOTH pages (main: "," and "."; SYM: {f8}{f9}{f10} and {f11}{f12}). Only
+        the letter rows, Shift, Ctrl, Space, Enter, Backspace stay fixed. Comma/period keep
+        their Gboard popups wherever they are placed.
+      - **Settings relabelled and regrouped** into "Main page rows" / "Sym page rows"; dropped
+        the wrong "Main+Sym keyboard [Bottom Row]" setting (it only ever fed the SYM page when a
+        4th row was set) and the "Replace arrows with cut/copy/paste" toggle (compose the action
+        row instead). The old sym3/sym4 "replace the F rows" behaviour is gone: rows simply show
+        when non-empty. The demo second-row default from v6.1.0 was reverted (scroll keys are on
+        no default row; they do not help in terminals, where arrows mean command history).
+      - **Clipboard history** (Ctrl+SYM or {clip}): 8 slots, pins first (📌 corner, still set in
+        settings, defaults now empty), the rest filled newest-first from a recorded history
+        (OnPrimaryClipChangedListener, capped at 20, skips sensitive clips, JSON in prefs);
+        Clear key wipes it. The live clipboard folds in when the page opens.
+      - **Three-state Shift/Ctrl visuals**: Shift = outline arrow -> filled arrow (one-shot) ->
+        filled arrow + underline (caps lock); Ctrl = "Ctrl" -> "CTRL" -> underlined "CTRL"
+        (long-press to lock). Press previews follow label/underline changes too.
+      - **Ghost mode polish**: reserves exactly the opaque system navigation bar's strip (the
+        app resizes by that sliver, nothing hides behind it); neutral vector ghost icon instead
+        of the 👻 emoji. {clip} got a clipboard-with-lines icon (distinct from paste).
+      - **Split by width units**: rows split when their summed key sizes are <= ~12.5 units
+        (was: <= 12 keys), the gap lands at the width midpoint, and the action row splits too.
+- [x] **Custom-row special keys (the "foundation") + five new buttons** (2026-07-02, v6.1.0):
+      every editable row (main top/second, SYM rows, SYM-page bottom row) now accepts special keys
+      via `{token}` syntax. The registry lives in `Definitions.addTokenKey` (names in `TOKENS`);
+      parsing is in `Definitions.parseUnits` (unknown tokens and lone braces like the default
+      `[]{}` row stay literal characters, so old rows are untouched). Letter rows, Shift/Ctrl and
+      the fixed bottom row stay hardcoded, as planned. Tokens for every existing action key
+      ({esc} {tab} {sym} {clip} arrows {home} {end} {pgup} {pgdn} {ins} {del} {f1}..{f12}
+      {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp}) plus five NEW keys:
+      - **{settings}**: opens the app's settings screen.
+      - **{emoji}**: a full emoji page (category tabs, scrollable grid, recents stored in prefs,
+        ABC/space/backspace bottom row). New files `EmojiData.java` + `EmojiPageView.java`; page
+        state `keyboard_emoji`. Inspired by DictateKeyboard's picker but built natively (Dictate is
+        Kotlin-on-FlorisBoard, nothing portable).
+      - **{scrollup}/{scrolldown}**: mouse-wheel-style scroll clicks. One press sends N discrete
+        arrow-key events (new "Scroll lines per click" setting, default 3, like Windows' wheel
+        setting); hold to auto-repeat. NOTE: Android IMEs cannot inject true wheel MotionEvents
+        into other apps, so arrow keys are the closest primitive; remote-desktop clients forward
+        them to the host.
+      - **{ghost}**: ghost mode. The keyboard turns highly transparent (new "Ghost mode opacity
+        (%)" setting, default 25) and stops pushing app content up (`onComputeInsets` reports zero
+        content inset + `TOUCHABLE_INSETS_FRAME`), for remoting into a desktop without the
+        mirrored screen shrinking. Tradeoff: while on, UI behind the keyboard area cannot be
+        tapped (the whole frame belongs to the keyboard).
+      The second main row's DEFAULT is now `{emoji}{scrollup}{scrolldown}{ghost}{settings}` as a
+      demo (an existing saved row wins; clear it in settings to get the demo row). Settings gained
+      a token cheat-sheet above the row fields. Verified on the Fold4: token row renders split
+      3+2, emoji typing + recents work, ghost toggles on/off with full-size app behind, settings
+      key opens settings. versionCode 24 / 6.1.0.
+- [x] **Split-mode bottom-row + SYM-row alignment** (2026-06-30): with the QWERTY stagger,
+      Shift/Backspace are 1.4 wide, so the shared bottom row (Ctrl/comma/space/period/Enter) and the
+      SYM page's F-key row had drifted out of line. Made `0.4` a single `SPLIT_END_SPACER` constant
+      and sized both rows from it. Bottom row: Ctrl/Enter now match Shift/Backspace and comma/period
+      are letter-width, so Ctrl sits under Shift, comma under z, period under m, Enter under
+      Backspace (both modes; the non-split Ctrl/Enter went 1.25 -> 1.5). SYM page: Shift/F1-F4/Backspace
+      line up with the letter page's Shift/z-v/Backspace, and F5-F7 widen to fill the right half.
+      Confirmed on device. Caveat: AZERTY/Dvorak/QWERTZ are not staggered yet, so their bottom row
+      will not line up until the stagger is applied to them (see Features to Implement).
+- [x] **Split-mode Gboard stagger + consistent centre gap** (2026-06-30): reworked how the split
+      keyboard reserves its central gap. The gap is now a fixed FRACTION of the keyboard width
+      reserved by the row builder (`KeyInfo.isSplitGap` + `KeyboardLayoutRowBuilder.buildSplit`),
+      with each side laid out independently. So the centre gap is now identical on every row
+      regardless of key count, which also fixes the long-standing annoyance where a custom 12-char
+      number row showed a narrower gap than the letter rows. On QWERTY the home (a..l) and bottom
+      (z..m) rows are inset by `splitEndSpacer` (0.4 of a key) while Shift/Backspace grow by the
+      same amount, so `s d f g` line up exactly over `z x c v` and `a..g` read slightly narrower
+      than `q..t`, mimicking Gboard. The gap still grows on wider screens (each half capped at 5
+      key-heights). QWERTZ uses the same split markers; AZERTY/Dvorak/custom/SYM rows get the
+      consistent gap via the midpoint split. **Needs on-device check** (compiled in CI only).
+- [x] **Configurable split side margin** (2026-06-30): the left/right margin in split mode is now a
+      "Split side margin (%)" setting (default 5, was a hardcoded 0.05). Normal mode stays
+      edge-to-edge. (`KeyboardPreferences.getSplitSideMargin`, `preferences.xml`,
+      `default_keyboard_preferences.xml`, `CodeBoardIME.onCreateInputView`.)
 - [x] **Purple app icon everywhere** (2026-06-29): applied the same +113 deg hue shift used on
       the purple Play Store icon to every in-APK icon (the 5-density adaptive foreground, the
       legacy `ic_launcher`/`ic_launcher_round` rasters, the notification/intro `icon_large`, and
@@ -98,6 +251,10 @@ actually works (architecture, codebase map, build and install) is in the
     (the "Main keyboard [Top Row]" setting and its `` `-= `` keys are gone). Each digit
     long-presses to its superscript (the default) plus Gboard's fractions, e.g. `1` →
     `½ … ⅒`, `2` → `⅖ ⅔`. Splits `1 2 3 4 5 | 6 7 8 9 0`. (`addGboardNumberRow`)
+    > ⚠️ **Later reverted (2026-06-30):** the top row is the editable "Main keyboard [Top Row]"
+    > again (default `` `1234567890-= ``), built by `addCustomRow`; the digit-fraction popups now
+    > attach to whatever digit lands in any custom row (`addDigitFractionPopup`). There is no
+    > `addGboardNumberRow`. The README's editable-top-row description is the current, correct one.
   - `` ` `` (backtick) rehomed onto the **comma** key as its corner symbol + hold-default,
     keeping the IPA stress marks as slide alternates. The **period** key now shows `,` as
     its corner symbol.
@@ -194,6 +351,21 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Future Ideas
+- [ ] **Ghost mode: per-key touchable region.** Right now the whole keyboard frame captures
+      touches while ghost mode is on, so buttons behind it (e.g. a dialog's OK) cannot be tapped.
+      `onComputeInsets` also supports `TOUCHABLE_INSETS_REGION` + a `touchableRegion` of just the
+      key rectangles, which would let taps between keys fall through to the app.
+- [ ] **True mouse-wheel scrolling** for the scroll keys. An IME cannot inject wheel MotionEvents
+      into other apps; arrow-key forwarding proved useless in Windows Terminal (arrows mean
+      command history there). The real fix is a Bluetooth-HID mouse emulator (the phone pairs to
+      the PC as a mouse), a project on its own. A cheap intermediate experiment: a scroll-token
+      variant that sends Ctrl+Shift+Up/Down, which is Windows Terminal's native line-scrollback
+      shortcut (but selects text in most other apps, so it must not be the default).
+- [ ] **Emoji page extras**: skin-tone variants on long-press, search, smarter recents (frequency
+      instead of most-recent-first).
+- [ ] **Floating keyboard** (low priority, far future): a movable/floating keyboard window like
+      DictateKeyboard. Android IMEs do not float easily (needs special window handling), so this is
+      a project on its own, not a quick button.
 - [ ] Credit the original author / upstream in the in-app About screen.
 - [ ] Pick a permanent name and app ID for the fork (currently the placeholder
       "CodeBoard Fork" and `com.gazlaws.codeboard.fork`).
@@ -208,19 +380,21 @@ actually works (architecture, codebase map, build and install) is in the
 ## Feature Plans
 
 No detailed plans are pending. The long-press keyboard work (Stages 1-3: corner
-symbols, alternates grid, press preview, split keyboard, spacebar cursor) is all
-done, see Completed Recently and the README "Long-press reference" / architecture
-section for how it works. The only open feature, **clipboard history (Feature E)**,
-still needs a design pass before it gets a plan here.
+symbols, alternates grid, press preview, split keyboard, spacebar cursor) and the
+custom-row token foundation (with the settings/emoji/scroll/ghost keys) are done,
+see Completed Recently and the README "Long-press reference" / architecture
+section for how they work. The open features (**clipboard history (Feature E)**,
+**AI reword**, **suggested-word button**) still need a design pass before they
+get a plan here.
 
 Tunables worth revisiting after on-device testing (all in code, easy to change):
 - Split central gap: computed per-build by `CodeBoardIME.computeSplitGap` so each half is
   capped at 5 key-heights wide; floored at `MIN_SPLIT_GAP` (2.5) on narrow screens. The
   "10" in that formula is the two halves of 5 keys. Signalled to the row methods as the
   `splitGap` float (<= 0 means "not split").
-- Max keys for a row to still split: the `12` passed to `splitCurrentRow` (rows longer
-  than that stay full-width).
-- Ctrl/Enter width on the bottom row: `ctrlEnterSize` in `addGboardBottomRow` (1.25).
+- Max width for a row to still split: the `12.5f` units passed to `splitCurrentRow` (rows whose
+  summed key sizes exceed it stay full-width).
+- Ctrl/Enter width on the bottom row: `ctrlEnterSize` in `addBottomRow` (1.5 normal, 1.4 split).
 - Side padding: `sidePadding` in `CodeBoardIME.onCreateInputView` (split only: 0.05,
   normal mode 0 / edge-to-edge). With the max-width cap this trades gap for margin, not
   key width.
@@ -240,6 +414,9 @@ Tunables worth revisiting after on-device testing (all in code, easy to change):
 - Auto-split screen threshold: 600dp in `CodeBoardIME.onCreateInputView`.
 - Per-layout long-press arrangement seam: `Definitions.addLetterKey` (shared accent
   data in `letterSymbol`/`letterAccents`).
+- SYM F-key row in split mode: `addFKeyRow` uses the generic midpoint split (all units 1.0),
+  so its columns no longer line up pixel-perfectly with the letter page's staggered rows (the
+  old hand-tuned F5-F7 widths did). Revisit if it bothers on-device.
 
 ---
 

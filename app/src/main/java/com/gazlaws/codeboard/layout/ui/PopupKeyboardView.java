@@ -49,6 +49,7 @@ public class PopupKeyboardView extends View {
     private String previewChar = "";         // text to show in the preview cell
     private Drawable previewIcon = null;      // icon to show in the preview cell (backspace/enter/arrows)
     private int previewSlot = 0;              // grid index the preview cell occupies (the one above the key)
+    private boolean previewUnderline = false; // underline the preview text (Ctrl-lock indicator)
     private boolean displayUppercase = false; // draw the grid characters uppercased (shift held)
 
     public PopupKeyboardView(Context context, UiTheme uiTheme) {
@@ -87,12 +88,14 @@ public class PopupKeyboardView extends View {
      * ({@code columns} x {@code rows}); only the {@code previewSlot} cell is drawn, holding the
      * pressed character or icon.
      */
-    public void configurePreview(String character, Drawable icon, int columns, int rows, int previewSlot,
+    public void configurePreview(String character, Drawable icon, boolean underline,
+                                 int columns, int rows, int previewSlot,
                                  float cellW, float cellH, int originX, int originY) {
         this.isPreview = true;
         this.chars = null;
         this.previewChar = character == null ? "" : character;
         this.previewIcon = icon;
+        this.previewUnderline = underline;
         this.columns = Math.max(1, columns);
         this.rows = Math.max(1, rows);
         this.previewSlot = previewSlot;
@@ -142,6 +145,15 @@ public class PopupKeyboardView extends View {
         if (isPreview) {
             drawCellShadow(canvas, previewSlot);
             drawCellBody(canvas, previewSlot, cellPreviewPaint, previewChar, previewIcon);
+            if (previewUnderline && previewIcon == null && !previewChar.isEmpty()) {
+                // Lock indicator: the same underline the key itself draws (Ctrl held on).
+                float cx = cellLeft(previewSlot) + cellW / 2f;
+                float cy = cellTop(previewSlot) + cellH / 2f + uiTheme.fontHeight / 3f;
+                float halfText = uiTheme.foregroundPaint.measureText(previewChar) / 2f;
+                float lineY = cy + uiTheme.fontHeight * 0.25f;
+                canvas.drawRect(cx - halfText, lineY, cx + halfText,
+                        lineY + Math.max(2f, uiTheme.fontHeight * 0.08f), uiTheme.foregroundPaint);
+            }
             return;
         }
         if (chars == null) return;

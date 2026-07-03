@@ -22,6 +22,7 @@ useful, please consider supporting the original author (see [Credits](#credits--
 - [Build from source](#build-from-source)
 - [Continuous integration (building APKs on GitHub)](#continuous-integration-building-apks-on-github)
 - [Using the keyboard](#using-the-keyboard)
+- [Special-key tokens in custom rows](#special-key-tokens-in-custom-rows)
 - [Long-press reference](#long-press-reference)
 - [Settings reference](#settings-reference)
 - [Backup and restore](#backup-and-restore)
@@ -54,12 +55,41 @@ deciding whether to switch, this is what to expect:
   character).
 - **Number keys long-press to fractions** (Gboard-style): any digit on the editable top
   row holds for its superscript plus common fractions (e.g. `1` → `½ … ⅒`).
-- **Split keyboard** for wide screens (tablets/foldables), Off / Auto / On in settings
-  (Auto by default); splits the letters and symbol rows, and caps each half's width so the
-  keys stay near your thumbs instead of stretching on very wide screens.
-- **Up-arrow Shift key** (matches the backspace width) with a clear **caps-lock**
-  indicator (underlined arrow; double-tap or long-press to lock), and a symmetric
-  bottom row (equal-width Ctrl and Enter, letter-width comma/period).
+- **Split keyboard** for wide screens (tablets/foldables): Off / Auto / On in settings
+  (Auto by default). It splits the letter and symbol rows into two thumb-friendly halves with a
+  Gboard-style stagger (on QWERTY the `asdf`/`zxcv` rows are inset a little and Shift/Backspace
+  widen to match, so the columns line up). The centre gap is the same width on every row and grows
+  on very wide screens, where each half stops at 5 key-heights so the keys stay near your thumbs.
+  The left/right margin is adjustable (**Split side margin (%)**, default 5).
+- **Three-state Shift and Ctrl** (Gboard-style), with Ctrl behaving exactly like
+  Shift: tap for a one-shot, double-tap or long-press to lock, tap again to clear.
+  Shift shows an outline arrow when off, a filled arrow while one-shot, and a
+  filled arrow with an underline while caps-locked. Ctrl mirrors it: "Ctrl", then
+  "CTRL" while one-shot, then underlined "CTRL" while locked. The bottom row is
+  symmetric (equal-width Ctrl and Enter).
+- **Nearly every row is customizable**: the top action row, the extra symbol rows,
+  the SYM page's navigation and F-key rows, and the bottom-row segments beside the
+  spacebar are all plain text settings that accept `{token}`s (`{esc}`, arrows,
+  `{copy}`, `{f1}`..`{f12}`, ...) next to plain characters (see
+  [Special-key tokens](#special-key-tokens-in-custom-rows)). Only the letter rows,
+  Shift, Ctrl, Space, Enter, and Backspace are fixed.
+- **Clipboard history + pins** on the Ctrl+SYM page: 8 slots, your pinned snippets
+  first (marked 📌), the rest automatically filled with your most recent copies; a
+  Clear key wipes the history. Empty by default; clips flagged sensitive by
+  password managers are never recorded.
+- **Emoji page** (`{emoji}` key, on the main action row by default): category
+  tabs, a scrollable grid, and a recently-used row, with ABC/space/backspace at
+  the bottom.
+- **Scroll keys** (`{scrollup}` / `{scrolldown}`, not on any default row): each
+  press acts like one click of a mouse wheel and sends a configurable number of
+  arrow-key events; hold to repeat. Whether that scrolls depends on the focused
+  app treating arrow keys as scrolling (browsers do, terminals do not).
+- **Ghost mode** (`{ghost}` key, on the SYM action row by default): the keyboard
+  turns highly transparent and stops pushing the app's content up, so a
+  remote-desktop screen keeps its full size while you type. Only the system
+  navigation bar's strip stays reserved, since that bar stays opaque.
+- **Settings key** (`{settings}`, on both action rows by default): opens the
+  app's settings straight from the keyboard.
 - Plus fixes: symbol-row defaults, a third symbol row, the settings banner overlap.
 - **Planned:** an advanced clipboard history (see [`TODO.md`](./TODO.md)).
 
@@ -73,10 +103,20 @@ deciding whether to switch, this is what to expect:
   symbols + long-press accent/symbol popups).
 - **Seven themes** (System Default, Material Dark, Material Light, Pure Black,
   White, Blue, Purple) plus a fully custom foreground/background color option.
-- **Customisable symbol rows.** The top row (default `` `1234567890-= ``), the SYM-page
-  rows, and the optional extra main rows are plain text fields in settings, so you can
-  type your own row of characters. (The letter rows are fixed.)
-- **Clipboard pins (Ctrl+SYM):** up to 7 saved snippets you can paste instantly.
+- **Customisable rows everywhere.** The action row (default Esc, Tab, emoji,
+  arrows, settings, SYM), the number/symbol rows, the SYM page's navigation and
+  F-key rows, and the bottom-row segments beside the spacebar are all plain text
+  fields in settings. They accept **special-key tokens** like `{esc}`, `{left}`,
+  `{copy}`, `{emoji}`, `{ghost}`, `{settings}` next to ordinary characters - see
+  [Special-key tokens](#special-key-tokens-in-custom-rows). Only the letter rows,
+  Shift, Ctrl, Space, Enter, and Backspace are fixed.
+- **Emoji page**: tap the emoji key for a Gboard-style emoji picker (category
+  tabs, scrollable grid, recents) that types straight into the current field.
+- **Scroll keys and ghost mode** for remote-desktop use: wheel-like scroll clicks
+  with a lines-per-click setting, and a transparent keyboard that does not squeeze
+  the app behind it.
+- **Clipboard history + pins (Ctrl+SYM or `{clip}`):** 8 slots, pinned snippets
+  first (📌), the rest showing your recent copies; Clear wipes the history.
 - **Backup and restore:** export every setting and custom symbol row to a JSON
   file, then import it on another device or after a reinstall.
 - **Quality-of-life:** adjustable key size (portrait and landscape separately),
@@ -188,23 +228,84 @@ committed, always keep that in secrets.
 ## Using the keyboard
 
 - **SYM key:** switches between the main page and the symbol pages.
-- **Ctrl+SYM:** opens the clipboard-pins page (your 7 saved snippets).
-- **Top action row:** Esc, Tab, arrows / editing keys, and SYM. The arrow and
-  editing rows are defined in `Definitions.java`.
-- **Shift / Ctrl:** tap to use once. **Long-press Ctrl to lock** it on. Shift is an
-  up-arrow icon (Gboard-style), the same width as backspace.
-- **Caps lock:** **double-tap Shift** (or long-press it) to lock; the arrow gains an
-  underline while it is on. A single tap turns it back off.
+- **Ctrl+SYM (or a `{clip}` key):** opens the clipboard page: 8 slots holding your
+  pinned snippets first (marked 📌, set in settings) and your most recent copies in
+  the rest, with a Clear key to wipe the history. While Ctrl is held the SYM key
+  itself turns into the clipboard icon, matching the `{clip}` key.
+- **Top action row:** editable per page in settings. The default is Esc, Tab,
+  emoji (ghost on the SYM page), arrows, settings, SYM.
+- **Shift and Ctrl are three-state and behave identically:** tap for one key press,
+  lock to keep them on, tap again to clear. Shift shows an outline arrow when off, a
+  **filled arrow** while one-shot, and a filled arrow **with an underline** while
+  caps-locked. Ctrl shows "Ctrl", then "CTRL" while one-shot, then an underlined
+  "CTRL" while locked. Both lock the same two ways: **double-tap** the key, or
+  **long-press** it.
 - **Drag the Spacebar** left/right to move the cursor character by character, with a
   haptic tick per character (a plain tap still types a space). This replaced the old
   space long-press IME picker.
 - **Split keyboard:** Settings has an Off / Auto / On switch (Auto by default). Auto splits
   the keyboard into two halves on wide screens (>= 600dp, tablets/foldables). The letter rows
-  duplicate their inner key (e.g. G and V on QWERTY) so each thumb has one; the number,
-  symbol, and custom rows split down the middle. On very wide screens each half stops
-  growing once it reaches 5 key-heights wide and the central gap takes the extra space,
-  so the keys stay near your thumbs instead of stretching across the screen.
+  duplicate their inner key (e.g. G and V on QWERTY) so each thumb has one. The action, number,
+  symbol, and custom rows split down the middle (rows wider than ~12.5 key-widths stay full
+  width). On QWERTY the home (`asdf`) and bottom (`zxcv`)
+  rows are inset slightly and Shift/Backspace widen by the same amount, so `s d f g` line up over
+  `z x c v` (a Gboard-style stagger). The central gap is identical on every row and, on very wide
+  screens, each half stops growing at 5 key-heights so the gap takes the extra space and the keys
+  stay near your thumbs. The left/right margin is set by **Split side margin (%)** (default 5).
 - **Hold an arrow key** to auto-repeat it.
+- **Emoji page:** tap an `{emoji}` key to open it. Category tabs on top (the clock
+  is your recently used emojis), a scrollable grid in the middle, and ABC (back to
+  letters), space, and backspace at the bottom. Tapping an emoji types it.
+- **Ghost mode:** tap a `{ghost}` key (the ghost icon, on the SYM action row by
+  default) to toggle. The keyboard becomes highly transparent and the app behind
+  it keeps almost its full size (only the system navigation bar's strip stays
+  reserved, because that bar stays opaque and would otherwise permanently hide
+  whatever sits behind it). Meant for remote-desktop apps, where the normal
+  resize shrinks the mirrored screen. While it is on, everything behind the
+  keyboard area is visible but not tappable; tap the ghost again to return to
+  normal.
+- **Scroll keys:** `{scrollup}` / `{scrolldown}` act like clicks of a mouse wheel:
+  each press sends "Scroll lines per click" (default 3) arrow-key events, and
+  holding repeats. They only scroll where arrow keys scroll (browsers, documents;
+  terminals treat arrows as command history instead), so they are not on any
+  default row; add them where you want them.
+
+---
+
+## Special-key tokens in custom rows
+
+Every editable row accepts **tokens** next to plain characters: the per-page
+action rows, the number/symbol rows, the SYM page's navigation and F-key rows,
+and the bottom-row segments between Ctrl and space and between space and Enter.
+A token is a key name in curly braces; anything else in the text stays an
+ordinary character key. Unknown tokens and lone braces are kept as literal
+characters, so the default SYM row `` \|/[]{}<>: `` still builds exactly as
+before. An emptied row disappears entirely (the bottom rows keep their fixed
+Ctrl, space, and Enter).
+
+| Tokens | Keys they add |
+|---|---|
+| `{esc}` `{tab}` `{sym}` `{clip}` | Esc, Tab, the SYM page switch, the clipboard page (clipboard-with-lines icon) |
+| `{left}` `{right}` `{up}` `{down}` | Arrow keys (auto-repeat on hold) |
+| `{home}` `{end}` `{pgup}` `{pgdn}` `{ins}` `{del}` | Navigation and editing keys |
+| `{f1}` ... `{f12}` | Function keys |
+| `{selectall}` `{cut}` `{copy}` `{paste}` `{undo}` `{redo}` | Editing actions |
+| `{space}` `{enter}` `{bksp}` | Extra space/Enter/Backspace keys |
+| `{settings}` | Opens this app's settings |
+| `{emoji}` | Opens the emoji page |
+| `{scrollup}` `{scrolldown}` | Mouse-wheel-style scroll clicks (see the "Scroll lines per click" setting) |
+| `{ghost}` | Toggles ghost mode (transparent keyboard that does not push the app up); ghost icon |
+
+Example: the default main action row is
+`{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`; the SYM page's swaps
+`{emoji}` for `{ghost}`. The letter rows and the Shift, Ctrl, Space, Enter, and
+Backspace keys are not customizable, by design.
+
+> **Why the scroll keys use arrow events:** Android does not let a keyboard app
+> inject true mouse-wheel events into other apps, so each "click" sends N
+> discrete arrow-key presses instead (N is the "Scroll lines per click"
+> setting, like the lines-per-click setting of a real mouse wheel). Remote
+> desktop clients forward these to the host machine.
 
 ---
 
@@ -230,7 +331,7 @@ gets typed.
 > their popup *arrangement* (which cell is the default, column count) is generic for now
 > and may be tuned per layout later. See [`TODO.md`](./TODO.md).
 
-**Number keys** (the top row is the editable "Main keyboard [Top Row]", default
+**Number keys** (the top row is the editable "Number/symbol row" setting, default
 `` `1234567890-= ``; any digit, wherever it lands, holds for its superscript default plus
 fractions, no corner symbol):
 
@@ -302,10 +403,12 @@ Settings live in *Codeboard app → Settings*, backed by
 | Category | What it controls |
 |---|---|
 | **View Keyboard** | Open the IME picker; a scratch text field to test typing. |
-| **Features** | Key-press sound, vibration (+ length in ms), font size, keyboard size (portrait and landscape), key-press preview, notification shortcut. |
+| **Features** | Key-press sound, vibration (+ length in ms), font size, keyboard size (portrait and landscape), key-press preview, notification shortcut, **Scroll lines per click** (arrow events per `{scrollup}`/`{scrolldown}` press, default 3), **Ghost mode opacity (%)** (keyboard visibility while `{ghost}` is on, default 25). |
 | **Colour** | Theme picker, custom theme toggle with background/foreground color pickers, key borders, dynamic navigation-bar coloring. |
-| **Layout** | Base layout (QWERTY/AZERTY/Dvorak/QWERTZ), **Split keyboard (Off / Auto / On, Auto default)**, "top row actions" toggle, and editable text for the customisable rows (main top/second/bottom, SYM top/second/third/fourth). The letter rows are fixed. |
-| **Clipboard [Ctrl+SYM]** | The 7 pinned clipboard snippets. |
+| **Layout** | Base layout (QWERTY/AZERTY/Dvorak/QWERTZ), **Split keyboard (Off / Auto / On, Auto default)**, **Split side margin (%)** (default 5), and the **special-key token cheat sheet**. |
+| **Main page rows** | Editable token rows for the main page: action row (top), the number/symbol row, an optional extra row, and the two bottom-row segments beside the spacebar. |
+| **Sym page rows** | Editable token rows for the SYM page: action row, symbol rows 1-4 (3 and 4 optional), the navigation row (Home/End/Del/PgUp/PgDn), the F-key row between Shift and Backspace, and the two bottom-row segments beside the spacebar. |
+| **Clipboard page [Ctrl+SYM or {clip}]** | How the page works (pins fill first, history fills the rest) and the 7 pin snippet fields (empty by default). |
 | **Backup** | Export / import all settings (see below). |
 | **Restore** | Reset everything to default, or reset just the symbols to the "Old Codeboard" layout. |
 | **About** | Restart the tutorial, and an "Open on GitHub" link to this fork. |
@@ -341,10 +444,12 @@ Understanding these few facts explains most of the code:
    and the spacebar cursor drag (`handleSpaceCursorDrag`).
 2. **Geometry is normalized.** Keys are positioned with `Box` coordinates that
    are fractions from 0.0 to 1.0 of the keyboard's width and height. They are
-   converted to pixels in `KeyboardButtonView.layout()`. Because geometry is purely
-   relative, the split keyboard is just extra keys plus an `addGap` spacer in the
-   middle of each row (`Definitions.addGboardQwertyRows(builder, split)`); the gap is
-   a real "key" with no view (`isSpacer`, skipped by `KeyboardUiFactory`).
+   converted to pixels in `KeyboardButtonView.layout()`. A plain inset is just an
+   `addGap` spacer (a real "key" with no view, `isSpacer`, skipped by `KeyboardUiFactory`).
+   The split keyboard uses a dedicated central marker (`addSplitGap` / `KeyInfo.isSplitGap`): the
+   row builder reserves a fixed fraction of the width for the gap and lays out each half
+   independently (`KeyboardLayoutRowBuilder.buildSplit`), so the gap is identical on every row
+   regardless of key count and the two halves can use different key widths (the Gboard stagger).
 3. **Press preview, then long-press alternates.** Both are the same `PopupKeyboardView`
    in a non-touchable `PopupWindow` above the key. (a) The instant *preview* (character
    keys, `hasCharPreview()`): on press, a single bright cell showing just the pressed
@@ -389,10 +494,12 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 
 | File | Role |
 |---|---|
-| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. |
+| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), and the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips). |
 | `layout/Box.java` | Normalized (0.0 to 1.0) rectangle used to position a key. |
 | `layout/Key.java` | Runtime model of a placed key (its `Box` + its `KeyInfo`). |
-| `layout/Definitions.java` | Concrete key/row definitions: the four base layouts (QWERTY/AZERTY/Dvorak/QWERTZ), the Gboard-style long-press rows (corner symbols + alternates) and bottom row, the arrows row, the copy/paste row, and custom symbol rows (incl. the editable top row; `addCustomRow` attaches digit fraction popups via `addDigitFractionPopup`). Per-letter long-press is split into shared accent **data** (`letterSymbol` / `letterAccents`) and per-layout **arrangement** (`addLetterKey`, the seam for future per-layout tuning; QWERTY keeps a hand-tuned arrangement inline). `splitCurrentRow` adds the central split gap to rows that have no manual split. |
+| `layout/Definitions.java` | Concrete key/row definitions: the four base layouts (QWERTY/AZERTY/Dvorak/QWERTZ), the Gboard-style long-press rows (corner symbols + alternates) and bottom row, the arrows row, the copy/paste row, and custom symbol rows (incl. the editable top row; `addCustomRow` attaches digit fraction popups via `addDigitFractionPopup`). Also the **special-key token system**: `TOKENS` (the recognised names), `parseUnits` (splits a row string into characters and `{token}` units), and `addTokenKey` (the registry mapping each token to its key), plus the new action-code constants (`CODE_SETTINGS`, `CODE_EMOJI_PAGE`, `CODE_SCROLL_UP/DOWN`, `CODE_GHOST_MODE`, `CODE_CLIPBOARD_PAGE`). Per-letter long-press is split into shared accent **data** (`letterSymbol` / `letterAccents`) and per-layout **arrangement** (`addLetterKey`, the seam for future per-layout tuning; QWERTY keeps a hand-tuned arrangement inline). `splitCurrentRow` adds the central split gap to rows that have no manual split. |
+| `layout/EmojiData.java` | Static emoji catalog for the emoji page: category tab glyphs and the emojis per category (index 0 = recents, filled from preferences at runtime). |
+| `layout/ui/EmojiPageView.java` | The emoji page view: category tabs, the scrollable `GridView` of emojis, and the ABC/space/backspace bottom row. Calls back into `CodeBoardIME` (`commitEmoji`, `exitEmojiPage`, `keyFeedback`). |
 | `layout/builder/KeyboardLayoutBuilder.java` | Fluent builder that assembles rows/keys and computes the normalized layout. |
 | `layout/builder/KeyboardLayoutRowBuilder.java` | Distributes key widths within a single row. |
 | `layout/builder/KeyInfo.java` | The per-key data model (label, codes, shift behavior, the long-press fields `cornerLabel` / `popupChars` / `popupDefaultIndex` / `popupColumns`, and `isSpacer` for empty gap "keys"). |
@@ -405,7 +512,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 | `theme/ThemeDefinitions.java` | The seven built-in theme presets. |
 | `theme/ThemeInfo.java` | Data holder for a single theme's colors. |
 | `theme/IOnFocusListenable.java` | Small focus-callback interface. |
-| `KeyboardPreferences.java` | Every `SharedPreferences` read/write in one place, plus `exportToJson()` / `importFromJson()` for Backup. |
+| `KeyboardPreferences.java` | Every `SharedPreferences` read/write in one place (incl. the editable row texts, scroll lines, ghost opacity, the recent-emojis list, and the clipboard history), plus `exportToJson()` / `importFromJson()` for Backup. |
 | `SettingsFragment.java` | The settings screen logic, including the Storage Access Framework launchers for Backup. |
 | `MainActivity.java` | Launcher activity and the IME's settings host. |
 | `IntroActivity.java` / `IntroFragment.java` | First-run tutorial (built on the AppIntro library). |
@@ -431,7 +538,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | Application ID | `com.gazlaws.codeboard.fork` (distinct from the original `com.gazlaws.codeboard`, so both can be installed side by side) |
 | App name | "CodeBoard Fork" (placeholder, rename in `res/values/strings.xml`) |
-| Version | 6.0.3 (versionCode 23) |
+| Version | 6.2.2 (versionCode 27) |
 | Min SDK | 23 (Android 6.0) |
 | Target SDK | 35 |
 | Compile SDK | 34 |

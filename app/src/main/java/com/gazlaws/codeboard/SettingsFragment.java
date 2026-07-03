@@ -100,7 +100,8 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
         t.start();
 
         //Only allow numbers
-        String[] numberOnlyPrefereces = {"vibrate_ms", "font_size", "size_portrait", "size_landscape"};
+        String[] numberOnlyPrefereces = {"vibrate_ms", "font_size", "size_portrait",
+                "size_landscape", "split_side_margin", "scroll_lines", "ghost_opacity"};
         for (String key : numberOnlyPrefereces) {
             EditTextPreference editTextPreference = getPreferenceManager().findPreference(key);
             editTextPreference.setOnBindEditTextListener(new EditTextPreference.OnBindEditTextListener() {
@@ -295,9 +296,8 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                         newValue = "+-=:*/{}+$[]";
                         keyboardPreferences.setCustomSymbolsMain2(newValue);
                         keyboardPreferences.setCustomSymbolsSym2(newValue);
-                        newValue = "&|%\\<>;',.";
-                        keyboardPreferences.setCustomSymbolsMainBottom(newValue);
-                        keyboardPreferences.setCustomSymbolsSymBottom(newValue);
+                        // The old "bottom row" symbols now live on the main page's extra rows
+                        // only; the bottom rows keep their editable comma/period defaults.
                         getPreferenceScreen().removeAll();
                         addPreferencesFromResource(R.xml.preferences);
                     }

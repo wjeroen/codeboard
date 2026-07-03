@@ -8,10 +8,14 @@ import android.util.TypedValue;
 
 import androidx.preference.PreferenceManager;
 
+import android.text.TextUtils;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 public class KeyboardPreferences {
@@ -141,12 +145,46 @@ public class KeyboardPreferences {
         write("input_symbols_main_2", symbols);
     }
 
-    public String getCustomSymbolsMainBottom() {
-        return read("input_symbols_main_bottom", res.getString(R.string.input_symbols_main_bottom));
+    // --- The editable action / bottom / nav / F-key rows (all accept {token}s) ---
+
+    /** The main page's top action row (default {esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}). */
+    public String getActionRowMain() {
+        return read("input_action_main", res.getString(R.string.input_action_main));
     }
 
-    public void setCustomSymbolsMainBottom(String symbols) {
-        write("input_symbols_main_bottom", symbols);
+    /** The SYM page's top action row (same as main but {ghost} instead of {emoji} by default). */
+    public String getActionRowSym() {
+        return read("input_action_sym", res.getString(R.string.input_action_sym));
+    }
+
+    /** Main page bottom row, keys between Ctrl and the spacebar (default ","). */
+    public String getMainBottomLeft() {
+        return read("input_main_bottom_left", res.getString(R.string.input_main_bottom_left));
+    }
+
+    /** Main page bottom row, keys between the spacebar and Enter (default "."). */
+    public String getMainBottomRight() {
+        return read("input_main_bottom_right", res.getString(R.string.input_main_bottom_right));
+    }
+
+    /** SYM page bottom row, keys between Ctrl and the spacebar (default {f8}{f9}{f10}). */
+    public String getSymBottomLeft() {
+        return read("input_sym_bottom_left", res.getString(R.string.input_sym_bottom_left));
+    }
+
+    /** SYM page bottom row, keys between the spacebar and Enter (default {f11}{f12}). */
+    public String getSymBottomRight() {
+        return read("input_sym_bottom_right", res.getString(R.string.input_sym_bottom_right));
+    }
+
+    /** SYM page navigation row (default {home}{end}{del}{pgup}{pgdn}). */
+    public String getSymNavRow() {
+        return read("input_sym_nav", res.getString(R.string.input_sym_nav));
+    }
+
+    /** SYM page F-key row between the fixed Shift and Backspace (default {f1}..{f7}). */
+    public String getSymFKeyRow() {
+        return read("input_sym_fkeys", res.getString(R.string.input_sym_fkeys));
     }
 
     public String getCustomSymbolsSym() {
@@ -181,10 +219,6 @@ public class KeyboardPreferences {
     }
 
 
-    public void setCustomSymbolsSymBottom(String symbols) {
-        write("input_symbols_sym_bottom", symbols);
-    }
-
     public boolean getNavBar() {
         return read("navbar", res.getBoolean(R.bool.navbar));
     }
@@ -200,6 +234,131 @@ public class KeyboardPreferences {
     /** Split-keyboard mode: "off", "auto" (default, wide screens), or "on". */
     public String getSplitMode() {
         return safeRead("split_keyboard", "auto");
+    }
+
+    /**
+     * Left/right margin applied only in split mode, as a fraction of the keyboard width per side.
+     * Stored as a whole-number percent (EditTextPreference), default 5 (= 0.05). Clamped to 0..25%
+     * so a typo can't push every key off-screen.
+     */
+    public float getSplitSideMargin() {
+        try {
+            int pct = Integer.parseInt(safeRead("split_side_margin",
+                    String.valueOf(res.getInteger(R.integer.split_side_margin))));
+            if (pct < 0) pct = 0;
+            if (pct > 25) pct = 25;
+            return pct / 100f;
+        } catch (Exception e) {
+            return 0.05f;
+        }
+    }
+
+    /**
+     * How many "lines" one press of a {scrollup}/{scrolldown} key moves: each press sends this
+     * many arrow-key events, like the lines-per-click setting of a mouse wheel. Clamped 1..50.
+     */
+    public int getScrollLines() {
+        try {
+            int n = Integer.parseInt(safeRead("scroll_lines",
+                    String.valueOf(res.getInteger(R.integer.scroll_lines))));
+            if (n < 1) n = 1;
+            if (n > 50) n = 50;
+            return n;
+        } catch (Exception e) {
+            return 3;
+        }
+    }
+
+    /**
+     * Keyboard opacity while ghost mode is on, as a fraction (stored as a whole-number percent,
+     * default 25). Clamped to 5..100% so the keyboard can never become fully invisible.
+     */
+    public float getGhostOpacity() {
+        try {
+            int pct = Integer.parseInt(safeRead("ghost_opacity",
+                    String.valueOf(res.getInteger(R.integer.ghost_opacity))));
+            if (pct < 5) pct = 5;
+            if (pct > 100) pct = 100;
+            return pct / 100f;
+        } catch (Exception e) {
+            return 0.25f;
+        }
+    }
+
+    // --- Clipboard history (the non-pinned slots of the Ctrl+SYM page) ---
+
+    private static final int MAX_CLIP_HISTORY = 20;
+
+    /** Recently copied texts, newest first. Stored as a JSON array so any characters are safe. */
+    public List<String> getClipHistory() {
+        ArrayList<String> list = new ArrayList<>();
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(safeRead("clip_history", "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String s = arr.optString(i, "");
+                if (!s.isEmpty()) {
+                    list.add(s);
+                }
+            }
+        } catch (JSONException ignored) {
+        }
+        return list;
+    }
+
+    /** Prepends a copied text to the history (dedup, capped at MAX_CLIP_HISTORY). */
+    public void addClipHistory(String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        List<String> list = getClipHistory();
+        if (!list.isEmpty() && list.get(0).equals(text)) {
+            return; // unchanged clipboard, nothing to record
+        }
+        list.remove(text);
+        list.add(0, text);
+        while (list.size() > MAX_CLIP_HISTORY) {
+            list.remove(list.size() - 1);
+        }
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (String s : list) {
+            arr.put(s);
+        }
+        write("clip_history", arr.toString());
+    }
+
+    /** Wipes the stored clipboard history (the Clear key on the clipboard page). */
+    public void clearClipHistory() {
+        write("clip_history", "[]");
+    }
+
+    private static final int MAX_RECENT_EMOJIS = 40;
+
+    /** Recently used emojis for the emoji page, most recent first (comma-separated in prefs). */
+    public List<String> getRecentEmojis() {
+        String raw = read("recent_emojis", "");
+        ArrayList<String> list = new ArrayList<>();
+        if (raw != null && !raw.isEmpty()) {
+            for (String s : raw.split(",")) {
+                if (!s.isEmpty()) {
+                    list.add(s);
+                }
+            }
+        }
+        return list;
+    }
+
+    /** Moves (or inserts) an emoji to the front of the recent list, capped at MAX_RECENT_EMOJIS. */
+    public void addRecentEmoji(String emoji) {
+        if (emoji == null || emoji.isEmpty() || emoji.contains(",")) {
+            return;
+        }
+        List<String> list = getRecentEmojis();
+        list.remove(emoji);
+        list.add(0, emoji);
+        while (list.size() > MAX_RECENT_EMOJIS) {
+            list.remove(list.size() - 1);
+        }
+        write("recent_emojis", TextUtils.join(",", list));
     }
 
     public int getThemeIndex() {
@@ -240,11 +399,6 @@ public class KeyboardPreferences {
 
     public boolean getNotification() {
         return read("notification", res.getBoolean(R.bool.notification));
-    }
-
-    public Boolean getTopRowActions() {
-        return read("top_row_actions",
-                res.getBoolean(R.bool.top_row_actions));
     }
 
     public void resetAllToDefault() {
