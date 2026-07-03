@@ -44,21 +44,15 @@ public class KeyboardLayoutView extends ViewGroup {
         }
     }
 
-    public void applyShiftModifier(boolean shiftPressed){
+    public void applyShiftModifier(boolean shiftPressed, boolean capsLocked){
         for (KeyboardButtonView button : getKeyboardButtons()){
-             button.applyShiftModifier(shiftPressed);
+             button.applyShiftModifier(shiftPressed, capsLocked);
         }
     }
 
-    public void applyCtrlModifier(boolean ctrlPressed){
+    public void applyCtrlModifier(boolean ctrlPressed, boolean ctrlLocked){
         for (KeyboardButtonView button : getKeyboardButtons()){
-            button.applyCtrlModifier(ctrlPressed);
-        }
-    }
-
-    public void applyCapsLock(boolean locked){
-        for (KeyboardButtonView button : getKeyboardButtons()){
-            button.applyCapsLock(locked);
+            button.applyCtrlModifier(ctrlPressed, ctrlLocked);
         }
     }
 

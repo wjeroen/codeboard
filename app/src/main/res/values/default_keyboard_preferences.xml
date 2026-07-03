@@ -7,7 +7,6 @@
     <bool name="custom_theme">false</bool>
     <bool name="navbar">true</bool>
     <bool name="navbar_dark">false</bool>
-    <bool name="top_row_actions">false</bool>
     <bool name="notification">false</bool>
     <integer name="theme">1</integer>
     <integer name="vibrate_length">1</integer>
@@ -19,22 +18,30 @@
     <integer name="bg_color">0xff263238</integer>
     <integer name="fg_color">0xffffffff</integer>
     <integer name="font_size">25</integer>
+    <!-- Editable action rows: the SYM page swaps {emoji} for {ghost}. -->
+    <string name="input_action_main">{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}</string>
+    <string name="input_action_sym">{esc}{tab}{ghost}{left}{down}{up}{right}{settings}{sym}</string>
     <string name="input_symbols_main">`1234567890-=</string>
-    <!-- Second main row now demos the new special-key tokens by default; clear the
-         "Main keyboard [Second Row]" setting to hide the row again. -->
-    <string name="input_symbols_main_2">{emoji}{scrollup}{scrolldown}{ghost}{settings}</string>
-    <string name="input_symbols_main_bottom">\?,\":;.\'</string>
+    <string name="input_symbols_main_2" />
+    <!-- Editable bottom-row segments (between Ctrl and space / space and Enter). -->
+    <string name="input_main_bottom_left">,</string>
+    <string name="input_main_bottom_right">.</string>
+    <string name="input_sym_bottom_left">{f8}{f9}{f10}</string>
+    <string name="input_sym_bottom_right">{f11}{f12}</string>
     <string name="input_symbols_sym"><![CDATA[~!@#$%^&*()_+]]></string>
     <string name="input_symbols_sym_2"><![CDATA[\\|/[]{}<>:]]></string>
     <string name="input_symbols_sym_3" />
     <string name="input_symbols_sym_4" />
-<!--    <string name="input_symbols_sym_bottom">\?,\":;.\'</string>-->
-    <string name="pin1">printf(\"\");</string>
-    <string name="pin2">scanf(\"\");</string>
-    <string name="pin3">for(;;){\n\t}</string>
-    <string name="pin4">if(){\n\t}</string>
-    <string name="pin5"><![CDATA[#include <stdio.h> int main() {       return 0; }]]></string>
-    <string name="pin6">\@gmail.com</string>
-    <string name="pin7">ಠ_ಠ</string>
+    <!-- SYM page navigation and F-key rows (also editable token rows). -->
+    <string name="input_sym_nav">{home}{end}{del}{pgup}{pgdn}</string>
+    <string name="input_sym_fkeys">{f1}{f2}{f3}{f4}{f5}{f6}{f7}</string>
+    <!-- Clipboard pins: empty by default; empty slots show clipboard history instead. -->
+    <string name="pin1" />
+    <string name="pin2" />
+    <string name="pin3" />
+    <string name="pin4" />
+    <string name="pin5" />
+    <string name="pin6" />
+    <string name="pin7" />
 
 </resources>

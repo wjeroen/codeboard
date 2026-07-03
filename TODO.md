@@ -17,6 +17,11 @@ actually works (architecture, codebase map, build and install) is in the
 ## Current Sprint
 
 ### High Priority
+- [ ] **On-device check of the v6.2.x batch** (built and unit-tested, but the phone was
+      detached): clipboard history recording + the 8-slot page + Clear key, the three-state
+      Shift/Ctrl visuals (filled arrow, underlines, matching press previews), the editable
+      action/nav/F-key/bottom rows, the action row splitting, and ghost mode now reserving
+      the navigation-bar strip.
 - [ ] Install the CI-built `codeboard-debug` APK on a real device and smoke-test
       the two never-run app changes (Backup export/import, third SYM row fix).
       The CI build is green; this is the on-device check.
@@ -69,6 +74,32 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Full-row customization, clipboard history, three-state Shift/Ctrl** (2026-07-03, v6.2.x):
+      - **Every row is an editable token row now**: the per-page action rows (defaults
+        `{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`, the SYM page swaps {emoji}
+        for {ghost}), the SYM nav row ({home}{end}{del}{pgup}{pgdn}), the F-key row between the
+        fixed Shift/Backspace ({f1}..{f7}), and the bottom-row segments between Ctrl-space and
+        space-Enter on BOTH pages (main: "," and "."; SYM: {f8}{f9}{f10} and {f11}{f12}). Only
+        the letter rows, Shift, Ctrl, Space, Enter, Backspace stay fixed. Comma/period keep
+        their Gboard popups wherever they are placed.
+      - **Settings relabelled and regrouped** into "Main page rows" / "Sym page rows"; dropped
+        the wrong "Main+Sym keyboard [Bottom Row]" setting (it only ever fed the SYM page when a
+        4th row was set) and the "Replace arrows with cut/copy/paste" toggle (compose the action
+        row instead). The old sym3/sym4 "replace the F rows" behaviour is gone: rows simply show
+        when non-empty. The demo second-row default from v6.1.0 was reverted (scroll keys are on
+        no default row; they do not help in terminals, where arrows mean command history).
+      - **Clipboard history** (Ctrl+SYM or {clip}): 8 slots, pins first (📌 corner, still set in
+        settings, defaults now empty), the rest filled newest-first from a recorded history
+        (OnPrimaryClipChangedListener, capped at 20, skips sensitive clips, JSON in prefs);
+        Clear key wipes it. The live clipboard folds in when the page opens.
+      - **Three-state Shift/Ctrl visuals**: Shift = outline arrow -> filled arrow (one-shot) ->
+        filled arrow + underline (caps lock); Ctrl = "Ctrl" -> "CTRL" -> underlined "CTRL"
+        (long-press to lock). Press previews follow label/underline changes too.
+      - **Ghost mode polish**: reserves exactly the opaque system navigation bar's strip (the
+        app resizes by that sliver, nothing hides behind it); neutral vector ghost icon instead
+        of the 👻 emoji. {clip} got a clipboard-with-lines icon (distinct from paste).
+      - **Split by width units**: rows split when their summed key sizes are <= ~12.5 units
+        (was: <= 12 keys), the gap lands at the width midpoint, and the action row splits too.
 - [x] **Custom-row special keys (the "foundation") + five new buttons** (2026-07-02, v6.1.0):
       every editable row (main top/second, SYM rows, SYM-page bottom row) now accepts special keys
       via `{token}` syntax. The registry lives in `Definitions.addTokenKey` (names in `TOKENS`);
@@ -271,9 +302,11 @@ actually works (architecture, codebase map, build and install) is in the
       `onComputeInsets` also supports `TOUCHABLE_INSETS_REGION` + a `touchableRegion` of just the
       key rectangles, which would let taps between keys fall through to the app.
 - [ ] **True mouse-wheel scrolling** for the scroll keys. An IME cannot inject wheel MotionEvents
-      into other apps. If arrow-key forwarding proves insufficient for remote desktop, the real
-      fix is a separate Bluetooth-HID mouse emulator (the phone pairs to the PC as a mouse), a
-      project on its own.
+      into other apps; arrow-key forwarding proved useless in Windows Terminal (arrows mean
+      command history there). The real fix is a Bluetooth-HID mouse emulator (the phone pairs to
+      the PC as a mouse), a project on its own. A cheap intermediate experiment: a scroll-token
+      variant that sends Ctrl+Shift+Up/Down, which is Windows Terminal's native line-scrollback
+      shortcut (but selects text in most other apps, so it must not be the default).
 - [ ] **Emoji page extras**: skin-tone variants on long-press, search, smarter recents (frequency
       instead of most-recent-first).
 - [ ] **Floating keyboard** (low priority, far future): a movable/floating keyboard window like
@@ -305,9 +338,9 @@ Tunables worth revisiting after on-device testing (all in code, easy to change):
   capped at 5 key-heights wide; floored at `MIN_SPLIT_GAP` (2.5) on narrow screens. The
   "10" in that formula is the two halves of 5 keys. Signalled to the row methods as the
   `splitGap` float (<= 0 means "not split").
-- Max keys for a row to still split: the `12` passed to `splitCurrentRow` (rows longer
-  than that stay full-width).
-- Ctrl/Enter width on the bottom row: `ctrlEnterSize` in `addGboardBottomRow` (1.25).
+- Max width for a row to still split: the `12.5f` units passed to `splitCurrentRow` (rows whose
+  summed key sizes exceed it stay full-width).
+- Ctrl/Enter width on the bottom row: `ctrlEnterSize` in `addBottomRow` (1.5 normal, 1.4 split).
 - Side padding: `sidePadding` in `CodeBoardIME.onCreateInputView` (split only: 0.05,
   normal mode 0 / edge-to-edge). With the max-width cap this trades gap for margin, not
   key width.
@@ -327,6 +360,9 @@ Tunables worth revisiting after on-device testing (all in code, easy to change):
 - Auto-split screen threshold: 600dp in `CodeBoardIME.onCreateInputView`.
 - Per-layout long-press arrangement seam: `Definitions.addLetterKey` (shared accent
   data in `letterSymbol`/`letterAccents`).
+- SYM F-key row in split mode: `addFKeyRow` uses the generic midpoint split (all units 1.0),
+  so its columns no longer line up pixel-perfectly with the letter page's staggered rows (the
+  old hand-tuned F5-F7 widths did). Revisit if it bothers on-device.
 
 ---
 

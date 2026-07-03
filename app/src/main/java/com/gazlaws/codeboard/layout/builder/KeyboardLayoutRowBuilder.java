@@ -89,12 +89,35 @@ public class KeyboardLayoutRowBuilder {
         return this;
     }
 
-    /** Inserts a central split marker at the midpoint of this row's keys (the left half gets the
-     *  extra key when the count is odd). No-op outside 2..maxKeys keys. {@code gapFraction} is the
-     *  fraction of the row width to reserve for the central gap (see {@link KeyInfo#isSplitGap}). */
-    public void insertMidpointGap(float gapFraction, int maxKeys) {
+    /** Inserts a central split marker at the width midpoint of this row's keys (the left half gets
+     *  the extra width when it cannot be split evenly). No-op for rows of fewer than 2 keys or
+     *  wider than {@code maxUnits} summed key sizes (wide rows stay full width). {@code gapFraction}
+     *  is the fraction of the row width to reserve for the central gap (see {@link KeyInfo#isSplitGap}). */
+    public void insertMidpointGap(float gapFraction, float maxUnits) {
         int n = keys.size();
-        if (n < 2 || n > maxKeys) {
+        if (n < 2) {
+            return;
+        }
+        float totalUnits = 0;
+        for (KeyInfo info : keys) {
+            totalUnits += info.size;
+        }
+        if (totalUnits > maxUnits) {
+            return;
+        }
+        // Split where the cumulative width first reaches half the total (by size, not key count,
+        // so a row with wide keys still splits near its visual middle).
+        float half = totalUnits / 2f;
+        float cumulative = 0;
+        int index = (n + 1) / 2;
+        for (int i = 0; i < n; i++) {
+            cumulative += keys.get(i).size;
+            if (cumulative >= half) {
+                index = i + 1;
+                break;
+            }
+        }
+        if (index <= 0 || index >= n) {
             return;
         }
         KeyInfo spacer = new KeyInfo();
@@ -103,7 +126,7 @@ public class KeyboardLayoutRowBuilder {
         spacer.size = gapFraction;
         spacer.isSpacer = true;
         spacer.isSplitGap = true;
-        keys.add((n + 1) / 2, spacer);
+        keys.add(index, spacer);
     }
 
     public KeyboardLayoutRowBuilder setBox(Box size){
