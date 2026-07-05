@@ -33,17 +33,20 @@ actually works (architecture, codebase map, build and install) is in the
       the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
 - [ ] **Remaining on-device checks for the v6.3/v6.4 batch** (most of it was verified on device
       2026-07-04 by subagent test sweeps, see Completed Recently; these are the leftovers):
-      - **AI reword keys** (`{p1}`..`{p6}`): needs the user's own API key typed into
-        Settings > AI reword, then: select text, tap {p1}, expect the grammar-fixed replacement.
-        Also test the error paths (no key set, nothing selected) and the "selection changed ->
-        reply goes to the clipboard" path. Not testable by agents without the user's key.
-      - **Suggested-word reliability**: REBOOT THE PHONE first, then finger-test. Late-day
-        finding (2026-07-04): Gboard's spellchecker stopped answering ALL queries system-wide,
-        and even force-stopping Gboard did not revive it, so the wedge sits in the system
-        text-services plumbing, which only a reboot resets. The keyboard's side is provably
-        correct (sessions bind, queries go out, the 4s watchdog recycles dead sessions; it all
-        worked flawlessly earlier the same day when the service was healthy). Log markers for
-        any future debugging: "spellchecker session", "spellcheck answered", "recycling".
+      - **AI reword keys: user-tested WORKING** (2026-07-04 evening, with their real API key:
+        "the llm prompt keys work well!!"). Still untested minor paths: the error toasts (no key
+        set / nothing selected) and the "selection changed -> reply parked on the clipboard" path.
+      - **Suggested-word reliability**: REBOOT THE PHONE (still untried), then finger-test.
+        Late-day findings (2026-07-04): Gboard's spellchecker stopped answering ALL queries
+        system-wide; force-stopping Gboard did not revive it; the user's evening field test:
+        worked twice (once right after switching to Gboard and back, which recreates our
+        session at a lucky moment), mostly blank, and toggling Gboard's own spellcheck settings
+        changed nothing. The keyboard's side is provably correct (sessions bind, queries go
+        out, the 4s watchdog recycles dead sessions; it all worked flawlessly earlier the same
+        day when the service was healthy). Log markers for future debugging: "spellchecker
+        session", "spellcheck answered", "recycling". Code-free option to try someday: select a
+        non-Google spell-checker service in the system settings if the phone offers one (the
+        keyboard binds whatever service is selected).
       - **Cover screen** pass for the wide {suggest} key and the AI keys (narrow layout).
       - **Themes**: pick each theme once; "System Default" from the settings screen now follows
         dark mode (it previously always seeded the dark colors - that was the drift the dedup
