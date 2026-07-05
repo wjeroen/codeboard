@@ -88,6 +88,12 @@ public class KeyInfo {
     public boolean isSnippet;
 
     /**
+     * Suggested-word key ({suggest}): its label is a spellcheck correction set at runtime, so it
+     * is drawn centered and SHRUNK to fit the key width (corrections vary in length).
+     */
+    public boolean isSuggestion;
+
+    /**
      * Spacer/gap: reserves horizontal space in its row but renders no key (no view, no
      * touch target). Used to inset a row, e.g. half-key gaps on the ends of the home row.
      */

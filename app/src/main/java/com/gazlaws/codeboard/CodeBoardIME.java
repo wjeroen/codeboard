@@ -32,6 +32,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
+import android.widget.Toast;
 import android.view.textservice.SentenceSuggestionsInfo;
 import android.view.textservice.SpellCheckerSession;
 import android.view.textservice.SuggestionsInfo;
@@ -58,6 +59,7 @@ import com.gazlaws.codeboard.theme.ThemeInfo;
 import com.gazlaws.codeboard.theme.UiTheme;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -114,6 +116,52 @@ public class CodeBoardIME extends InputMethodService
     private String mSuggestionSuffix = "";             // trailing spaces after it, kept on replace
     private String mSuggestionReplacement = null;      // what tapping the key will type
     private String mLastQueriedWord = null;            // dedup: don't re-query on every cursor event
+    // Queried PER KEYSTROKE (every onUpdateSelection), deliberately not debounced: this is the
+    // variant verified working on device (2026-07-04), and the per-keystroke redundancy doubles as
+    // resilience against the Gboard spellchecker's intermittent server-side failures ("Failed to
+    // reset decoder" in logcat): each keystroke re-queries, so one dropped answer doesn't leave
+    // the key stuck blank. A 250ms debounce was tried and reverted (user preference + no benefit).
+    private final Handler mSuggestHandler = new Handler(Looper.getMainLooper()); // main-thread posts
+    // Spellcheck watchdog: Gboard's spellchecker service crashes in bursts on some devices
+    // ("Failed to reset decoder"), and a SpellCheckerSession bound to a crashed service stays
+    // silently dead forever (observed on-device 2026-07-04: one process, zero answers, ever).
+    // If a query gets no answer in time, recycle the session and re-ask once per word.
+    // 4s, not shorter: healthy answers arrive in ~0.5s, but the service was also observed
+    // answering seconds late when degraded; recycling too eagerly discards those late answers
+    // and just churns sessions (a 1.5s version did exactly that).
+    private static final long SPELL_WATCHDOG_MS = 4000;
+    private String mSpellRetriedWord = null; // the word already re-asked once, never twice
+    private final Runnable mSpellWatchdogRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (mSuggestionWord == null || mSuggestionReplacement != null) {
+                return; // answered, or nothing pending
+            }
+            Log.d(getClass().getSimpleName(), "spellchecker unresponsive; recycling the session");
+            if (mSpellSession != null) {
+                try {
+                    mSpellSession.close();
+                } catch (Exception ignored) {
+                }
+                mSpellSession = null;
+            }
+            if (mSuggestionWord.equals(mSpellRetriedWord)) {
+                return; // already retried this word; the next keystroke gets the fresh session
+            }
+            mSpellRetriedWord = mSuggestionWord;
+            SpellCheckerSession fresh = getSpellSession();
+            if (fresh != null) {
+                try {
+                    fresh.getSentenceSuggestions(new TextInfo[]{new TextInfo(mSuggestionWord)}, 5);
+                    mSuggestHandler.postDelayed(this, SPELL_WATCHDOG_MS); // watch the retry too
+                } catch (Exception e) {
+                    Log.e(getClass().getSimpleName(), "spellcheck retry: " + e.getMessage());
+                }
+            }
+        }
+    };
+    // AI reword keys ({p1}..{p6}): one request at a time; see handleAiPromptKey.
+    private boolean mAiRequestInFlight = false;
 
     @Override
     public void onCreate() {
@@ -124,6 +172,18 @@ public class CodeBoardIME extends InputMethodService
                 @Override
                 public void onPrimaryClipChanged() {
                     recordPrimaryClip();
+                    // Live-refresh: a copy made WHILE the clipboard page is open should appear in
+                    // its slots immediately (it used to need closing and reopening the page, which
+                    // read as "copy silently failed"). Posted to the main thread because the
+                    // listener's delivery thread is not guaranteed.
+                    mSuggestHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (mKeyboardState == R.integer.keyboard_clipboard) {
+                                setInputView(onCreateInputView());
+                            }
+                        }
+                    });
                 }
             };
             cm.addPrimaryClipChangedListener(mClipChangedListener);
@@ -136,6 +196,7 @@ public class CodeBoardIME extends InputMethodService
         if (cm != null && mClipChangedListener != null) {
             cm.removePrimaryClipChangedListener(mClipChangedListener);
         }
+        mSuggestHandler.removeCallbacks(mSpellWatchdogRunnable);
         if (mSpellSession != null) {
             mSpellSession.close();
             mSpellSession = null;
@@ -237,6 +298,14 @@ public class CodeBoardIME extends InputMethodService
                 break;
             case Definitions.CODE_SUGGESTION:
                 applySuggestion(ic);
+                break;
+            case Definitions.CODE_AI_PROMPT_1:
+            case Definitions.CODE_AI_PROMPT_2:
+            case Definitions.CODE_AI_PROMPT_3:
+            case Definitions.CODE_AI_PROMPT_4:
+            case Definitions.CODE_AI_PROMPT_5:
+            case Definitions.CODE_AI_PROMPT_6:
+                handleAiPromptKey(primaryCode - Definitions.CODE_AI_PROMPT_1 + 1, ic);
                 break;
             case -1:
                 //SYM
@@ -977,6 +1046,7 @@ public class CodeBoardIME extends InputMethodService
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 candidatesStart, candidatesEnd);
         // Fires after every text change or cursor move: the word before the caret may be new.
+        // Cheap when no {suggest} key is on the layout (refreshSuggestion bails immediately).
         refreshSuggestion();
     }
 
@@ -1032,7 +1102,14 @@ public class CodeBoardIME extends InputMethodService
             return; // no spellchecker service enabled on this device
         }
         try {
-            session.getSentenceSuggestions(new TextInfo[]{new TextInfo(word)}, 1);
+            // Sentence-level API: the word-level getSuggestions is not implemented by the AOSP/
+            // Gboard spellchecker (it never calls back), so we use getSentenceSuggestions and then
+            // pull a single-word correction out of the result (see pickSentenceSuggestion), which
+            // avoids the sentence API's personalized multi-word predictions ("recipe vegan").
+            // Answer lands in onGetSentenceSuggestions, or the watchdog recycles a dead session.
+            session.getSentenceSuggestions(new TextInfo[]{new TextInfo(word)}, 5);
+            mSuggestHandler.removeCallbacks(mSpellWatchdogRunnable);
+            mSuggestHandler.postDelayed(mSpellWatchdogRunnable, SPELL_WATCHDOG_MS);
         } catch (Exception e) {
             Log.e(getClass().getSimpleName(), "refreshSuggestion: " + e.getMessage());
         }
@@ -1042,15 +1119,20 @@ public class CodeBoardIME extends InputMethodService
         return Character.isLetter(c) || c == '\'';
     }
 
-    /** Lazily opens a spellchecker session in the system's spellcheck language. Null when the
-     *  device has no (enabled) spellchecker service. */
+    /** Lazily opens a spellchecker session bound to an explicit locale. Passing null + "refer to
+     *  language settings" made the AOSP/Gboard service bind with no locale and never call back on
+     *  this device (spell-checker subtype unset), so we pass a concrete locale instead. Null when
+     *  the device has no (enabled) spellchecker service. */
     private SpellCheckerSession getSpellSession() {
         if (mSpellSession == null) {
             try {
                 TextServicesManager tsm =
                         (TextServicesManager) getSystemService(Context.TEXT_SERVICES_MANAGER_SERVICE);
                 if (tsm != null) {
-                    mSpellSession = tsm.newSpellCheckerSession(null, null, this, true);
+                    Locale locale = spellLocale();
+                    mSpellSession = tsm.newSpellCheckerSession(null, locale, this, false);
+                    Log.d(getClass().getSimpleName(), "spellchecker session: locale=" + locale
+                            + " created=" + (mSpellSession != null));
                 }
             } catch (Exception e) {
                 Log.e(getClass().getSimpleName(), "getSpellSession: " + e.getMessage());
@@ -1059,46 +1141,100 @@ public class CodeBoardIME extends InputMethodService
         return mSpellSession;
     }
 
-    @Override
-    public void onGetSentenceSuggestions(SentenceSuggestionsInfo[] results) {
-        // The spellchecker's async answer. Take the first suggestion of the first word flagged
-        // as a likely typo; anything else means "nothing to fix" and blanks the key.
-        String suggestion = null;
-        if (results != null) {
-            outer:
-            for (SentenceSuggestionsInfo sentence : results) {
-                if (sentence == null) {
-                    continue;
+    /** The locale to spell-check against: the current keyboard subtype's language if it declares
+     *  one, otherwise the system language. (Codeboard registers en_US, so this is English here.)
+     *  Parses carefully: a subtype locale is an underscore string like "en_US", which must NOT be
+     *  fed to new Locale(String) whole (that makes a bogus "en_us" language and the spellchecker
+     *  rejects the session); BCP-47 tags use hyphens. Both are normalised to hyphens here. */
+    private Locale spellLocale() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager)
+                            getSystemService(Context.INPUT_METHOD_SERVICE);
+            android.view.inputmethod.InputMethodSubtype st =
+                    imm != null ? imm.getCurrentInputMethodSubtype() : null;
+            if (st != null) {
+                String tag = st.getLanguageTag();
+                if (tag == null || tag.isEmpty()) {
+                    tag = st.getLocale();
                 }
-                for (int i = 0; i < sentence.getSuggestionsCount(); i++) {
-                    SuggestionsInfo info = sentence.getSuggestionsInfoAt(i);
-                    if (info == null) {
-                        continue;
-                    }
-                    boolean looksLikeTypo = (info.getSuggestionsAttributes()
-                            & SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO) != 0;
-                    if (looksLikeTypo && info.getSuggestionsCount() > 0) {
-                        suggestion = info.getSuggestionAt(0);
-                        break outer;
+                if (tag != null && !tag.isEmpty()) {
+                    Locale l = Locale.forLanguageTag(tag.replace('_', '-'));
+                    if (l.getLanguage() != null && !l.getLanguage().isEmpty()) {
+                        return l;
                     }
                 }
             }
+        } catch (Exception ignored) {
         }
-        final String result = suggestion;
-        new Handler(Looper.getMainLooper()).post(new Runnable() {
+        return Locale.getDefault();
+    }
+
+    @Override
+    public void onGetSentenceSuggestions(SentenceSuggestionsInfo[] results) {
+        // The spellchecker's async answer. Pull the first single-word correction out of it.
+        Log.d(getClass().getSimpleName(), "spellcheck answered: "
+                + (results == null ? "null" : results.length + " result(s)"));
+        postSuggestionToView(pickSentenceSuggestion(results));
+    }
+
+    @Override
+    public void onGetSuggestions(SuggestionsInfo[] results) {
+        // Unused: the AOSP/Gboard spellchecker only answers getSentenceSuggestions.
+    }
+
+    /** The first single-word correction in a sentence-suggestions result (skips phrases with
+     *  spaces so a "fix this word" key never swaps one word for two, e.g. "recipe vegan"). Null
+     *  if there is nothing to fix. */
+    private String pickSentenceSuggestion(SentenceSuggestionsInfo[] results) {
+        if (results == null) {
+            return null;
+        }
+        for (SentenceSuggestionsInfo sentence : results) {
+            if (sentence == null) {
+                continue;
+            }
+            for (int i = 0; i < sentence.getSuggestionsCount(); i++) {
+                String s = pickWordFrom(sentence.getSuggestionsInfoAt(i));
+                if (s != null) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The first single-word candidate of a typo's suggestions, or null. */
+    private String pickWordFrom(SuggestionsInfo info) {
+        if (info == null) {
+            return null;
+        }
+        boolean looksLikeTypo = (info.getSuggestionsAttributes()
+                & SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO) != 0;
+        if (!looksLikeTypo) {
+            return null;
+        }
+        for (int i = 0; i < info.getSuggestionsCount(); i++) {
+            String s = info.getSuggestionAt(i);
+            if (s != null && !s.isEmpty() && s.indexOf(' ') < 0) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Push a suggestion (or blank) onto the {suggest} key(s) on the main thread. */
+    private void postSuggestionToView(final String result) {
+        mSuggestHandler.post(new Runnable() {
             @Override
             public void run() {
+                mSuggestHandler.removeCallbacks(mSpellWatchdogRunnable); // answered: stand down
                 mSuggestionReplacement = result;
                 if (mCurrentKeyboardLayoutView != null) {
                     mCurrentKeyboardLayoutView.setSuggestion(result == null ? "" : result);
                 }
             }
         });
-    }
-
-    @Override
-    public void onGetSuggestions(SuggestionsInfo[] results) {
-        // Legacy single-word callback; the sentence variant above is the one that fires.
     }
 
     /** The {suggest} key was tapped: replace the word before the cursor with the suggestion.
@@ -1119,6 +1255,7 @@ public class CodeBoardIME extends InputMethodService
     }
 
     private void clearSuggestion() {
+        mSuggestHandler.removeCallbacks(mSpellWatchdogRunnable);
         mSuggestionWord = null;
         mSuggestionSuffix = "";
         mSuggestionReplacement = null;
@@ -1126,6 +1263,81 @@ public class CodeBoardIME extends InputMethodService
         if (mCurrentKeyboardLayoutView != null) {
             mCurrentKeyboardLayoutView.setSuggestion("");
         }
+    }
+
+    // --- AI reword keys ({p1}..{p6}) ------------------------------------------------------------
+
+    /**
+     * A {pN} key was tapped: send the currently selected text to the user's OpenAI-compatible API
+     * (OpenAI, Groq, OpenRouter, ... - set in Settings > AI reword) with that key's prompt, and
+     * replace the selection with the reply. One request at a time; feedback via Toasts (this
+     * keyboard has no suggestion strip, by design). If the selection changed while the request was
+     * in flight, the reply goes to the clipboard instead of being inserted somewhere wrong (it
+     * then also shows up on the clipboard page).
+     */
+    private void handleAiPromptKey(int promptNumber, InputConnection ic) {
+        if (ic == null) {
+            return;
+        }
+        KeyboardPreferences prefs = new KeyboardPreferences(this);
+        final String prompt = prefs.getAiPrompt(promptNumber);
+        if (prompt.isEmpty()) {
+            toast("AI prompt " + promptNumber + " is empty. Set it in Settings, AI reword.");
+            return;
+        }
+        String apiKey = prefs.getAiApiKey();
+        if (apiKey.isEmpty()) {
+            toast("Set your AI API key first (Settings, AI reword).");
+            return;
+        }
+        CharSequence selectedSeq = ic.getSelectedText(0);
+        if (selectedSeq == null || selectedSeq.length() == 0) {
+            toast("Select some text first.");
+            return;
+        }
+        if (mAiRequestInFlight) {
+            toast("Still waiting for the previous AI reply…");
+            return;
+        }
+        final String selected = selectedSeq.toString();
+        mAiRequestInFlight = true;
+        toast("Asking the AI…");
+        AiRewordClient.reword(prefs.getAiBaseUrl(), apiKey, prefs.getAiModel(), prompt, selected,
+                mSuggestHandler, new AiRewordClient.Callback() {
+                    @Override
+                    public void onResult(String text) {
+                        mAiRequestInFlight = false;
+                        insertAiResult(text, selected);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        mAiRequestInFlight = false;
+                        toast("AI error: " + message);
+                    }
+                });
+    }
+
+    /** Replace the selection with the AI reply, but only if it is still the same selection the
+     *  request was made for; otherwise park the reply on the clipboard so it is not lost. */
+    private void insertAiResult(String text, String originalSelection) {
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence nowSelected = ic == null ? null : ic.getSelectedText(0);
+        if (ic != null && nowSelected != null && nowSelected.toString().equals(originalSelection)) {
+            ic.commitText(text, 1); // commitText replaces the current selection
+            return;
+        }
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("AI reword", text));
+            toast("Selection changed. The AI reply was copied to the clipboard instead.");
+        } else {
+            toast("Selection changed. The AI reply was discarded.");
+        }
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     /** Called by the emoji page when an emoji is tapped: type it into the current editor. */

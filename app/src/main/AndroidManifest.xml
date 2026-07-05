@@ -1,9 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.gazlaws.codeboard"
-    >
+<!-- The package/namespace lives in app/build.gradle (namespace "com.gazlaws.codeboard");
+     a package= attribute here is deprecated and was ignored with a warning on every build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- For the AI reword keys ({p1}..{p6}): one HTTPS call per press to the user's own
+         OpenAI-compatible API. Nothing else in the app touches the network. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
 
     <application
         android:allowBackup="true"

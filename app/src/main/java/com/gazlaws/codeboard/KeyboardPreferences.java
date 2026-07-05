@@ -285,6 +285,35 @@ public class KeyboardPreferences {
         }
     }
 
+    // --- AI reword ({p1}..{p6} keys) ---
+
+    /** Base URL of the OpenAI-compatible API. Default OpenAI; Groq is
+     *  https://api.groq.com/openai/v1, OpenRouter https://openrouter.ai/api/v1. */
+    public String getAiBaseUrl() {
+        String s = read("ai_base_url", res.getString(R.string.ai_base_url));
+        return (s == null || s.trim().isEmpty()) ? res.getString(R.string.ai_base_url) : s.trim();
+    }
+
+    /** The user's own API key for that provider. Empty = feature unconfigured. */
+    public String getAiApiKey() {
+        String s = read("ai_api_key", "");
+        return s == null ? "" : s.trim();
+    }
+
+    /** Model name sent with each request (e.g. gpt-4o-mini, llama-3.3-70b-versatile). */
+    public String getAiModel() {
+        String s = read("ai_model", res.getString(R.string.ai_model));
+        return (s == null || s.trim().isEmpty()) ? res.getString(R.string.ai_model) : s.trim();
+    }
+
+    /** The instruction behind the {pN} key (1-based). Empty = that key is unconfigured.
+     *  Only prompt 1 ships a default (a grammar fixer), as a working example. */
+    public String getAiPrompt(int n) {
+        String fallback = n == 1 ? res.getString(R.string.ai_prompt1) : "";
+        String s = read("ai_prompt" + n, fallback);
+        return s == null ? "" : s.trim();
+    }
+
     // --- Clipboard history (the non-pinned slots of the Ctrl+SYM page) ---
 
     private static final int MAX_CLIP_HISTORY = 20;

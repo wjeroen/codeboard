@@ -3,7 +3,8 @@ apply plugin: 'com.android.application'
 android {
     namespace "com.gazlaws.codeboard"
     compileSdkVersion 34
-    buildToolsVersion '34.0.0'
+    // No buildToolsVersion: AGP 8.8 ignores anything below 35 and picks its own default
+    // (it printed a warning on every build while this was pinned to 34.0.0).
 
     defaultConfig {
         // Fork ID: different from the original (com.gazlaws.codeboard) so this app
@@ -11,8 +12,8 @@ android {
         applicationId "com.gazlaws.codeboard.fork"
         minSdkVersion 23
         targetSdk 35
-        versionCode 28
-        versionName "6.3.0"
+        versionCode 29
+        versionName "6.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -79,7 +80,6 @@ dependencies {
 
     api 'androidx.appcompat:appcompat:1.7.0'
     api 'androidx.legacy:legacy-support-v13:1.0.0'
-    api 'androidx.preference:preference:1.2.1'
     api 'androidx.preference:preference:1.2.1'
 
     implementation 'com.google.android.material:material:1.12.0'

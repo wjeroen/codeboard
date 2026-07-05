@@ -21,6 +21,7 @@ public class UiTheme {
     public Paint popupSelectedPaint;
     public Paint cornerPaint;
     public Paint snippetPaint;
+    public Paint suggestPaint;
     public float buttonBodyBorderRadius = 8.0f;
     public boolean enablePreview = false;
     public boolean enableBorder;
@@ -34,6 +35,7 @@ public class UiTheme {
         this.popupSelectedPaint = new Paint();
         this.cornerPaint = new Paint();
         this.snippetPaint = new Paint();
+        this.suggestPaint = new Paint();
         backgroundColor = 0xff000000;
     }
 
@@ -79,6 +81,12 @@ public class UiTheme {
         theme.snippetPaint.setTextAlign(Paint.Align.LEFT);
         theme.snippetPaint.setAntiAlias(true);
         theme.snippetPaint.setTypeface(Typeface.DEFAULT);
+        // suggested-word key: centered, its text size is set per-draw to shrink a correction to
+        // fit the key (KeyboardButtonView.drawSuggestionLabel)
+        theme.suggestPaint.setColor(info.foregroundColor);
+        theme.suggestPaint.setTextAlign(Paint.Align.CENTER);
+        theme.suggestPaint.setAntiAlias(true);
+        theme.suggestPaint.setTypeface(Typeface.DEFAULT);
 
         return theme;
     }

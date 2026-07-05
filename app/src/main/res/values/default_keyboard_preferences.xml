@@ -35,6 +35,11 @@
     <!-- SYM page navigation and F-key rows (also editable token rows). -->
     <string name="input_sym_nav">{home}{end}{del}{pgup}{pgdn}</string>
     <string name="input_sym_fkeys">{f1}{f2}{f3}{f4}{f5}{f6}{f7}</string>
+    <!-- AI reword ({p1}..{p6} keys): any OpenAI-compatible API (OpenAI, Groq, OpenRouter, ...).
+         Only prompt 1 ships with a default, as a working example; the API key is always empty. -->
+    <string name="ai_base_url">https://api.openai.com/v1</string>
+    <string name="ai_model">gpt-4o-mini</string>
+    <string name="ai_prompt1">Fix the spelling, grammar and punctuation of the following text without changing its meaning or tone.</string>
     <!-- Clipboard pins: empty by default; empty slots show clipboard history instead. -->
     <string name="pin1" />
     <string name="pin2" />

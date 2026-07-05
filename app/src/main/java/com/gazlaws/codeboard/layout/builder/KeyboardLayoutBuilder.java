@@ -263,4 +263,10 @@ public class KeyboardLayoutBuilder {
         currentKey.isSnippet = true;
         return this;
     }
+
+    /** Marks the current key as the suggested-word key (centered label shrunk to fit the key). */
+    public KeyboardLayoutBuilder asSuggestion(){
+        currentKey.isSuggestion = true;
+        return this;
+    }
 }

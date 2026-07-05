@@ -28,6 +28,14 @@ public class Definitions {
     public static final int CODE_CLIPBOARD_PAGE = 53748; // open the clipboard page directly
     public static final int CODE_CLIPBOARD_CLEAR = 53749; // wipe the stored clipboard history
     public static final int CODE_SUGGESTION = 53750;      // apply the spellcheck word suggestion
+    // AI reword keys {p1}..{p6}: send the selected text to the user's AI with prompt N and
+    // replace the selection with the reply (CodeBoardIME.handleAiPromptKey). Consecutive codes.
+    public static final int CODE_AI_PROMPT_1 = 53751;
+    public static final int CODE_AI_PROMPT_2 = 53752;
+    public static final int CODE_AI_PROMPT_3 = 53753;
+    public static final int CODE_AI_PROMPT_4 = 53754;
+    public static final int CODE_AI_PROMPT_5 = 53755;
+    public static final int CODE_AI_PROMPT_6 = 53756;
     // Split-mode stagger inset: the home/bottom letter rows are inset by this many key-widths at
     // each outer end, and Shift/Backspace (plus the bottom row's Ctrl/Enter) grow by the same
     // amount so the columns line up. About 2/5 of a key, per the Gboard reference. One knob to tune.
@@ -61,7 +69,7 @@ public class Definitions {
             "esc", "tab", "sym", "clip", "left", "right", "up", "down", "home", "end",
             "pgup", "pgdn", "ins", "del", "selectall", "cut", "copy", "paste", "undo", "redo",
             "space", "enter", "bksp", "backspace", "settings", "emoji", "scrollup", "scrolldown",
-            "ghost", "suggest",
+            "ghost", "suggest", "p1", "p2", "p3", "p4", "p5", "p6",
             "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"));
 
     private static boolean isKnownToken(String token) {
@@ -158,10 +166,19 @@ public class Definitions {
             case "scrolldown": kb.addKey(context.getDrawable(R.drawable.ic_scroll_down_24dp), CODE_SCROLL_DOWN).asRepeatable(); break;
             case "ghost": kb.addKey(context.getDrawable(R.drawable.ic_ghost_24dp), CODE_GHOST_MODE); break;
             case "suggest":
-                // The suggested-word key: starts blank; CodeBoardIME writes the current
-                // spellcheck correction onto it at runtime (KeyboardLayoutView.setSuggestion).
-                kb.addKey("", CODE_SUGGESTION);
+                // The suggested-word key: starts blank; CodeBoardIME writes the current spellcheck
+                // correction onto it at runtime (KeyboardLayoutView.setSuggestion). Made wide by
+                // default (3 key-widths) and marked as a suggestion so its text shrinks to fit,
+                // since a correction like "receive" needs more room than a normal 1-wide key.
+                kb.addKey("", CODE_SUGGESTION).withSize(3f).asSuggestion();
                 break;
+            // AI reword keys: label PN, prompt text lives in settings ("AI reword" category).
+            case "p1": kb.addKey("P1", CODE_AI_PROMPT_1); break;
+            case "p2": kb.addKey("P2", CODE_AI_PROMPT_2); break;
+            case "p3": kb.addKey("P3", CODE_AI_PROMPT_3); break;
+            case "p4": kb.addKey("P4", CODE_AI_PROMPT_4); break;
+            case "p5": kb.addKey("P5", CODE_AI_PROMPT_5); break;
+            case "p6": kb.addKey("P6", CODE_AI_PROMPT_6); break;
             default:
                 // f1..f12 (F1 = -6 ... F12 = -17, the existing SYM-page codes)
                 if (token.length() >= 2 && token.charAt(0) == 'f') {

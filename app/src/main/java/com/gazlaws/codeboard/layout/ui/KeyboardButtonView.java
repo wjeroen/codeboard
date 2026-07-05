@@ -130,6 +130,8 @@ public class KeyboardButtonView extends View {
     private void drawButtonContent(Canvas canvas) {
         if (key.info.isSnippet && currentLabel != null && !currentLabel.isEmpty()){
             drawSnippetLabel(canvas);
+        } else if (key.info.isSuggestion && currentLabel != null && !currentLabel.isEmpty()){
+            drawSuggestionLabel(canvas);
         } else {
             float x = this.getWidth()/2;
             float y = this.getHeight()/2 + uiTheme.fontHeight/3;
@@ -189,6 +191,32 @@ public class KeyboardButtonView extends View {
         canvas.clipRect(pad, uiTheme.buttonBodyPadding,
                 this.getWidth() - pad, this.getHeight() - uiTheme.buttonBodyPadding);
         canvas.drawText(text, pad, y, uiTheme.snippetPaint);
+        canvas.restore();
+    }
+
+    /**
+     * Suggested-word key: draw the correction centered, shrunk to fit the key width. A correction
+     * like "receive" is wider than a normal key, so full-size centered text would overflow onto
+     * the neighbours (the bug the user saw). Scale the font down to fit, floored so it stays
+     * legible; if it still doesn't fit at the floor, clip to the key.
+     */
+    private void drawSuggestionLabel(Canvas canvas) {
+        float avail = this.getWidth() - uiTheme.buttonBodyPadding * 4f;
+        float base = uiTheme.fontHeight;
+        uiTheme.suggestPaint.setTextSize(base);
+        float textW = uiTheme.suggestPaint.measureText(currentLabel);
+        if (textW > avail && textW > 0) {
+            float scaled = base * (avail / textW);
+            float floor = base * 0.5f; // don't shrink below half the key font
+            uiTheme.suggestPaint.setTextSize(Math.max(floor, scaled));
+        }
+        float x = this.getWidth() / 2f;
+        float y = this.getHeight() / 2f + uiTheme.suggestPaint.getTextSize() / 3f;
+        canvas.save();
+        canvas.clipRect(uiTheme.buttonBodyPadding, uiTheme.buttonBodyPadding,
+                this.getWidth() - uiTheme.buttonBodyPadding,
+                this.getHeight() - uiTheme.buttonBodyPadding);
+        canvas.drawText(currentLabel, x, y, uiTheme.suggestPaint);
         canvas.restore();
     }
 

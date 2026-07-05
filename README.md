@@ -80,8 +80,15 @@ deciding whether to switch, this is what to expect:
   than the key font, so the start of a long snippet stays readable.
 - **Suggested-word key** (`{suggest}`, not on any default row): a single key that
   shows the Android spellchecker's correction for the word you just typed
-  ("wont" → "won't"); tap it to apply. Needs a spell checker enabled in the
-  system settings; the key stays blank when there is nothing to fix.
+  ("wont" → "won't"); tap it to apply. Three keys wide, long corrections shrink
+  to fit. Needs a spell checker enabled in the system settings; the key stays
+  blank when there is nothing to fix. Corrections are in the keyboard's language
+  (English), whatever other languages the phone has set.
+- **AI reword keys** (`{p1}`…`{p6}`, not on any default row): select text in any
+  app, press a prompt key, and the selection is replaced by an AI's answer to
+  "your prompt + the selection". Bring your own OpenAI-compatible API (OpenAI,
+  Groq, OpenRouter, a local server, ...): base URL, API key, model, and the six
+  prompts are all settings. Inspired by DictateKeyboard's rewording.
 - **Emoji page** (`{emoji}` key, on the main action row by default): category
   tabs, a scrollable grid, and a recently-used row, with ABC/space/backspace at
   the bottom.
@@ -124,6 +131,8 @@ deciding whether to switch, this is what to expect:
   first (📌), the rest showing your recent copies; Clear wipes the history.
 - **Suggested-word key** (`{suggest}`): one tap fixes the word you just typed
   using the Android spellchecker's correction.
+- **AI reword keys** (`{p1}`…`{p6}`): send the selected text to your own
+  OpenAI-compatible AI with a preset prompt; the reply replaces the selection.
 - **Backup and restore:** export every setting and custom symbol row to a JSON
   file, then import it on another device or after a reinstall.
 - **Quality-of-life:** adjustable key size (portrait and landscape separately),
@@ -282,7 +291,23 @@ committed, always keep that in secrets.
   key replaces the word. It stays blank when there is nothing to fix. This uses
   the system spell checker, so one must be enabled in
   *System Settings, Languages & input, Spell checker*; without one the key does
-  nothing. It is a single key by design, not a suggestion strip.
+  nothing. It is a single key by design, not a suggestion strip. The key is
+  three keys wide and shrinks long corrections to fit. Only single-word
+  corrections are shown (the spellchecker's multi-word "personalized"
+  predictions are filtered out), and only in the keyboard's language (English).
+  If the system spellchecker service is having a bad moment (Gboard's crashes
+  now and then), the keyboard quietly reconnects and retries; a suggestion may
+  then take a beat longer to appear.
+- **AI reword keys:** put `{p1}`…`{p6}` on any editable row, then fill in the
+  **AI reword** section in settings: an OpenAI-compatible base URL (OpenAI by
+  default; Groq and OpenRouter URLs are in the setting's help text), your own
+  API key, a model name, and up to six prompts. Select text in any app, press a
+  prompt key: the selection is sent as "prompt + selected text" and the AI's
+  reply replaces the selection. While a request runs the keyboard shows small
+  status toasts; if you move the cursor before the reply lands, the reply is
+  parked on the clipboard (and the clipboard page) instead of being inserted in
+  the wrong place. Keys with an empty prompt do nothing. Prompt 1 ships with a
+  grammar-fixer as a working example.
 
 ---
 
@@ -309,7 +334,8 @@ Ctrl, space, and Enter).
 | `{emoji}` | Opens the emoji page |
 | `{scrollup}` `{scrolldown}` | Mouse-wheel-style scroll clicks (see the "Scroll lines per click" setting) |
 | `{ghost}` | Toggles ghost mode (transparent keyboard that does not push the app up); ghost icon |
-| `{suggest}` | Shows the spellchecker's correction for the word you just typed; tap to apply |
+| `{suggest}` | Shows the spellchecker's correction for the word you just typed; tap to apply (3 keys wide) |
+| `{p1}` ... `{p6}` | AI reword: send the selected text to your AI with prompt 1…6; the reply replaces the selection |
 
 Example: the default main action row is
 `{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`; the SYM page's swaps
@@ -424,6 +450,7 @@ Settings live in *Codeboard app → Settings*, backed by
 | **Main page rows** | Editable token rows for the main page: action row (top), the number/symbol row, an optional extra row, and the two bottom-row segments beside the spacebar. |
 | **Sym page rows** | Editable token rows for the SYM page: action row, symbol rows 1-4 (3 and 4 optional), the navigation row (Home/End/Del/PgUp/PgDn), the F-key row between Shift and Backspace, and the two bottom-row segments beside the spacebar. |
 | **Clipboard page [Ctrl+SYM or {clip}]** | How the page works (pins fill first, history fills the rest) and the 7 pin snippet fields (empty by default). |
+| **AI reword [{p1}…{p6} keys]** | The OpenAI-compatible API base URL (OpenAI default; Groq `https://api.groq.com/openai/v1`, OpenRouter `https://openrouter.ai/api/v1`), your API key, the model name, and the six prompts behind `{p1}`…`{p6}`. |
 | **Backup** | Export / import all settings (see below). |
 | **Restore** | Reset everything to default, or reset just the symbols to the "Old Codeboard" layout. |
 | **About** | Restart the tutorial, and an "Open on GitHub" link to this fork. |
@@ -439,6 +466,8 @@ back later.
 - It uses Android's **Storage Access Framework** (the system file picker), so it
   needs **no extra permissions** and writes wherever you choose (Drive, local
   storage, etc.).
+- **Heads-up:** the export contains every setting, including your **AI API
+  key** (if set), so treat the exported file like a secret.
 - Implementation: `KeyboardPreferences.exportToJson()` / `importFromJson()`
   handle the (de)serialisation; `SettingsFragment` wires up two
   `ActivityResultLauncher` instances for the create-document / open-document
@@ -509,8 +538,9 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 
 | File | Role |
 |---|---|
-| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips), and the suggested-word logic (a `SpellCheckerSession` fed from `onUpdateSelection`, applied by `applySuggestion`). The Shift/Ctrl tap and long-press handling goes through one shared `handleModifierTap` / `applyModifierResult` pair, with the decisions made by `ModifierStateMachine`. |
+| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips), the suggested-word logic (a `SpellCheckerSession` fed per keystroke from `onUpdateSelection`, applied by `applySuggestion`, with a watchdog that recycles the session when Gboard's flaky spellchecker stops answering), and the AI reword keys (`handleAiPromptKey` + `AiRewordClient`). The Shift/Ctrl tap and long-press handling goes through one shared `handleModifierTap` / `applyModifierResult` pair, with the decisions made by `ModifierStateMachine`. |
 | `ModifierStateMachine.java` | The pure (no-Android, JVM-testable) three-state Shift/Ctrl logic: tap, double-tap lock, tap-while-locked, long-press, and which raw modifier key event each transition sends. Exists exactly once so the two modifier keys can never drift apart. |
+| `AiRewordClient.java` | Minimal OpenAI-compatible chat-completions client behind the `{p1}`…`{p6}` keys (OpenAI, Groq, OpenRouter, ... differ only by base URL/key/model). One background thread per request; handles gateways that report errors as HTTP 200. |
 | `layout/Box.java` | Normalized (0.0 to 1.0) rectangle used to position a key. |
 | `layout/Key.java` | Runtime model of a placed key (its `Box` + its `KeyInfo`). |
 | `layout/Definitions.java` | Concrete key/row definitions: the four base layouts (QWERTY/AZERTY/Dvorak/QWERTZ), the Gboard-style long-press rows (corner symbols + alternates) and bottom row, the arrows row, the copy/paste row, and custom symbol rows (incl. the editable top row; `addCustomRow` attaches digit fraction popups via `addDigitFractionPopup`). Also the **special-key token system**: `TOKENS` (the recognised names), `parseUnits` (splits a row string into characters and `{token}` units), and `addTokenKey` (the registry mapping each token to its key), plus the new action-code constants (`CODE_SETTINGS`, `CODE_EMOJI_PAGE`, `CODE_SCROLL_UP/DOWN`, `CODE_GHOST_MODE`, `CODE_CLIPBOARD_PAGE`). Per-letter long-press is split into shared accent **data** (`letterSymbol` / `letterAccents`) and per-layout **arrangement** (`addLetterKey`, the seam for future per-layout tuning; QWERTY keeps a hand-tuned arrangement inline). `splitCurrentRow` adds the central split gap to rows that have no manual split. |
@@ -556,13 +586,13 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | Application ID | `com.gazlaws.codeboard.fork` (distinct from the original `com.gazlaws.codeboard`, so both can be installed side by side) |
 | App name | "CodeBoard Fork" (placeholder, rename in `res/values/strings.xml`) |
-| Version | 6.3.0 (versionCode 28) |
+| Version | 6.4.0 (versionCode 29) |
 | Min SDK | 23 (Android 6.0) |
 | Target SDK | 35 |
 | Compile SDK | 34 |
 | Language | Java |
 | Build | Gradle 8.10.2, Android Gradle Plugin 8.8.0, JDK 17 |
-| Permissions | `VIBRATE`, `POST_NOTIFICATIONS` |
+| Permissions | `VIBRATE`, `POST_NOTIFICATIONS`, `INTERNET` (only for the AI reword keys) |
 | Notable libraries | AndroidX AppCompat / Preference, Material Components, AppIntro, a Material color-picker dialog |
 
 ---

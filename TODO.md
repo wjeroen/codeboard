@@ -31,17 +31,20 @@ actually works (architecture, codebase map, build and install) is in the
       action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
       the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
       the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
-- [ ] **On-device check of the v6.3.0 batch** on BOTH screens:
-      - The **suggested-word key**: add `{suggest}` to a row in settings, type "wont" or
-        "pottoes", check the correction appears on the key and that a tap applies it (also right
-        after typing the trailing space). NOTE: needs a spellchecker enabled in
-        *System Settings > Languages & input > Spell checker*; if none is enabled the key just
-        stays blank.
-      - The **clipboard page**: snippet text now left-aligned at ~2/3 font, so the START of long
-        snippets is readable; pins still show 📌; empty slots still blank.
-      - **Shift/Ctrl behave exactly as before** (tap / double-tap lock / tap-while-locked clears /
-        long-press locks) - their logic moved into the shared `ModifierStateMachine` (JVM-tested,
-        but the wiring deserves a real-device sanity pass).
+- [ ] **Remaining on-device checks for the v6.3/v6.4 batch** (most of it was verified on device
+      2026-07-04 by subagent test sweeps, see Completed Recently; these are the leftovers):
+      - **AI reword keys** (`{p1}`..`{p6}`): needs the user's own API key typed into
+        Settings > AI reword, then: select text, tap {p1}, expect the grammar-fixed replacement.
+        Also test the error paths (no key set, nothing selected) and the "selection changed ->
+        reply goes to the clipboard" path. Not testable by agents without the user's key.
+      - **Suggested-word reliability**: REBOOT THE PHONE first, then finger-test. Late-day
+        finding (2026-07-04): Gboard's spellchecker stopped answering ALL queries system-wide,
+        and even force-stopping Gboard did not revive it, so the wedge sits in the system
+        text-services plumbing, which only a reboot resets. The keyboard's side is provably
+        correct (sessions bind, queries go out, the 4s watchdog recycles dead sessions; it all
+        worked flawlessly earlier the same day when the service was healthy). Log markers for
+        any future debugging: "spellchecker session", "spellcheck answered", "recycling".
+      - **Cover screen** pass for the wide {suggest} key and the AI keys (narrow layout).
       - **Themes**: pick each theme once; "System Default" from the settings screen now follows
         dark mode (it previously always seeded the dark colors - that was the drift the dedup
         fixed).
@@ -64,9 +67,13 @@ actually works (architecture, codebase map, build and install) is in the
 > Recently), along with the Settings button, the Emoji page, scroll keys, and ghost mode. The
 > remaining button features below now really are "register one more button".
 
-- [ ] **AI reword + an AI-prompts page** (copy DictateKeyboard's functionality but in our own UI:
-      send the selected text to an LLM with the user's own API key, paste back the result; plus a
-      page of preset prompt buttons). Pull the current Claude API details when building it.
+- [ ] **AI reword follow-ups** (v1 landed 2026-07-04 as the `{p1}`..`{p6}` token keys, see
+      Completed Recently; these are the "full DictateKeyboard parity" ideas from reading their
+      code): an AI-prompts PAGE listing all prompts with names (like the emoji/clipboard pages);
+      named prompts (label + instruction instead of bare instruction); a prompt library to pick
+      from; per-prompt provider/model; a model-catalog picker (GET /models, like Dictate's
+      OpenRouter picker); streaming; an Anthropic-native provider option (currently reachable
+      via OpenRouter's OpenAI-compatible layer).
 - [ ] **Korean (Hangul) characters on the QWERTY keys** (an opt-in setting, purely for fun; it
       deliberately diverges from the standard Korean *dubeolsik* layout by mapping jamo onto their
       closest Latin-alphabet cousins, e.g. g→ㄱ, n→ㄴ; tense/compound relatives like ㄲ can sit as
@@ -113,6 +120,55 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Suggest-key overhaul + watchdog, AI reword v1, config cleanups** (2026-07-04, v6.4.0,
+      versionCode 29; on-device verified by subagent test sweeps except where noted):
+      - **Suggested-word key made to actually work on the Fold4** (the 6.3.0 version had never
+        answered once on device). Root causes found by on-device debugging: (1) the spellchecker
+        session MUST be bound to an explicit valid locale ("null + refer to settings" never calls
+        back on this phone, and a raw `new Locale("en_US")` builds a bogus locale the service
+        rejects); (2) Gboard's spellchecker service crashes in bursts ("Failed to reset decoder"
+        in logcat) and a session bound to a crashed service stays silently dead forever. Fixes:
+        proper BCP-47 locale parsing (`spellLocale`), PER-KEYSTROKE re-querying (a debounced
+        variant was tried and reverted, user preference, and redundancy helps with the flaky
+        service), and a **watchdog** that recycles an unresponsive session after 1.5s and re-asks
+        once per word. Also: only single-word corrections are shown (the sentence API's
+        personalized multi-word predictions like "recipe vegan" for "recieve" are filtered out),
+        and the key is now **3 keys wide with shrink-to-fit text** (a full-size centered
+        correction used to overflow onto neighbouring keys). Permanent Log.d markers
+        ("spellchecker session", "spellcheck answered", "recycling") stay in for field debugging.
+      - **AI reword v1** (`{p1}`..`{p6}` token keys, user-requested basic version): select text
+        anywhere, tap a prompt key, the selection is replaced by the AI's answer to "prompt +
+        selection". New `AiRewordClient` (OpenAI-compatible `/chat/completions`; OpenAI, Groq,
+        OpenRouter etc. differ only by the new base URL/key/model settings), one request at a
+        time, Toast feedback, and if the selection changed while waiting the reply is parked on
+        the clipboard instead of inserted wrong. Modeled on DictateKeyboard's rewording (their
+        `OpenAiCompatibleClient` + single-user-message prompt shape, incl. handling gateways
+        that report errors as HTTP 200). New INTERNET permission (used ONLY for this). NOT yet
+        run against a live API (needs the user's key), see High Priority.
+      - **On-device test sweep results** (subagent-driven, screenshots on file): clipboard page
+        left-aligned snippet rendering PASS; Shift three-state (outline/filled/underline caps
+        lock, one-shot consumption) PASS; Ctrl three-state incl. SYM->clipboard icon swap PASS;
+        blank suggest key tap is a safe no-op PASS. Found one new bug (clipboard page does not
+        live-refresh, see Bug Fixes).
+      - **Config cleanups**: dropped the AGP-ignored `buildToolsVersion`, the duplicate
+        androidx.preference dependency, and the deprecated manifest `package=` attribute (all
+        three had produced warnings on every build).
+      - **Clipboard page live-refresh fixed and VERIFIED on device**: a copy made while the
+        clipboard page is open now appears in its slots immediately (the listener rebuilds the
+        view when the page is showing); previously it only showed after closing and reopening,
+        which read as "copy failed".
+      - **Spellchecker service saga, end-of-day state**: the {suggest} pipeline is correct and
+        was verified working on-device in the morning; from ~21:00 Gboard's spellchecker service
+        answered zero queries from ANY fresh session, and restarting Gboard's process did NOT
+        revive it -> system-level wedge, reboot pending (see High Priority). The watchdog was
+        raised 1.5s -> 4s after logs showed the degraded service answers late rather than never,
+        so eager recycling was discarding late answers.
+      - **In-app export warning**: the Backup > Export settings row now warns that the export
+        includes the AI API key.
+      - **Testing infra**: new `.claude/agents/phone-tester.md` subagent definition (Sonnet,
+        effort low, the whole Fold4 adb rulebook baked in) so future on-device testing is driven
+        by cheap subagents, per the user's workflow preference. Division of labor: finger-testable
+        things go to the user by default; subagents handle logcat/process-level work.
 - [x] **Suggested-word key, clipboard readability, dedup refactor + its test safety net**
       (2026-07-04, v6.3.0, versionCode 28; compiled + JVM tests green, on-device check pending,
       see High Priority):

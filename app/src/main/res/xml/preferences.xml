@@ -121,7 +121,7 @@
         <Preference
             android:key="token_help"
             android:selectable="false"
-            android:summary="Every row text below accepts special keys as tokens: {esc} {tab} {sym} {clip} {left} {right} {up} {down} {home} {end} {pgup} {pgdn} {ins} {del} {f1}…{f12} {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp} {settings} {emoji} {scrollup} {scrolldown} {ghost} {suggest}. Any other character stays a normal key. Empty rows are hidden (the bottom rows keep their fixed Ctrl, space and Enter). Only the letter rows, Shift, Ctrl, Space, Enter and Backspace are fixed. {suggest} is a single key showing the spellchecker's correction for the word you just typed; tap it to apply."
+            android:summary="Every row text below accepts special keys as tokens: {esc} {tab} {sym} {clip} {left} {right} {up} {down} {home} {end} {pgup} {pgdn} {ins} {del} {f1}…{f12} {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp} {settings} {emoji} {scrollup} {scrolldown} {ghost} {suggest} {p1}…{p6}. Any other character stays a normal key. Empty rows are hidden (the bottom rows keep their fixed Ctrl, space and Enter). Only the letter rows, Shift, Ctrl, Space, Enter and Backspace are fixed. {suggest} is a single key showing the spellchecker's correction for the word you just typed; tap it to apply. {p1}…{p6} send the selected text to your AI with prompt 1…6 (see the AI reword section)."
             android:title="Special keys in custom rows" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Main page rows">
@@ -261,10 +261,65 @@
             android:title="Pin 7:"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
+    <PreferenceCategory android:title="AI reword [{p1}…{p6} keys]">
+        <Preference
+            android:key="ai_help"
+            android:selectable="false"
+            android:summary="Select text in any app, then press a {p1}…{p6} key: the selection is sent to the AI with that key's prompt, and the reply replaces the selection. Add {p1}…{p6} tokens to any editable row above. Works with any OpenAI-compatible API: OpenAI (default URL), Groq (https://api.groq.com/openai/v1), OpenRouter (https://openrouter.ai/api/v1), and others; set the matching model name below. Keys with an empty prompt do nothing."
+            android:title="How the AI keys work" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_base_url"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_base_url"
+            android:title="API base URL"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_api_key"
+            android:summary="Your own key for the provider above. Stored on this device; note that Backup exports include it."
+            android:title="API key" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_model"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_model"
+            android:title="Model"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_prompt1"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt1"
+            android:title="Prompt 1 ({p1})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt2"
+            android:title="Prompt 2 ({p2})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt3"
+            android:title="Prompt 3 ({p3})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt4"
+            android:title="Prompt 4 ({p4})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt5"
+            android:title="Prompt 5 ({p5})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt6"
+            android:title="Prompt 6 ({p6})"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
     <PreferenceCategory android:title="Backup">
         <Preference
             android:key="export_settings"
-            android:summary="Save all settings and custom symbols to a file"
+            android:summary="Save all settings and custom symbols to a file. Heads-up: this includes your AI API key (if set), so treat the exported file like a secret."
             android:title="Export settings" />
         <Preference
             android:key="import_settings"
