@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="AI prompt keys">
+        <Preference
+            android:key="ai_help"
+            android:selectable="false"
+            android:summary="Select text in any app, then press a {p1}…{p6} key: the selection is sent to the AI with that key's prompt, and the reply replaces the selection. Add {p1}…{p6} tokens to any editable row (Custom Rows). Works with any OpenAI-compatible API: OpenAI (default URL), Groq (https://api.groq.com/openai/v1), OpenRouter (https://openrouter.ai/api/v1), and others. Note: each provider has its own model names, so on Groq use a Groq model such as llama-3.3-70b-versatile or openai/gpt-oss-20b, not an OpenAI name like gpt-4o-mini. Keys with an empty prompt do nothing. If a key seems to do nothing, open the Debug log in About to see what happened."
+            android:title="How the AI keys work" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_base_url"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_base_url"
+            android:title="API base URL"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_api_key"
+            android:summary="Your own key for the provider above. Stored on this device. Note that Backup exports include it."
+            android:title="API key" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_model"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_model"
+            android:title="Model"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_system_prompt"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_system_prompt"
+            android:title="System prompt"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="auto"
+            android:entries="@array/ReasoningEfforts"
+            android:entryValues="@array/ReasoningEffortValues"
+            android:key="ai_reasoning"
+            android:summary="%s"
+            android:title="Reasoning effort" />
+        <EditTextPreference
+            android:dialogMessage="Type the reasoning level to send every request: none, minimal, low, medium, high, or off (off sends no reasoning setting). Use whatever your model supports."
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_reasoning_custom"
+            android:title="Custom reasoning effort"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/ai_prompt1"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt1"
+            android:title="Prompt 1 ({p1})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt2"
+            android:title="Prompt 2 ({p2})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt3"
+            android:title="Prompt 3 ({p3})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt4"
+            android:title="Prompt 4 ({p4})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt5"
+            android:title="Prompt 5 ({p5})"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="ai_prompt6"
+            android:title="Prompt 6 ({p6})"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

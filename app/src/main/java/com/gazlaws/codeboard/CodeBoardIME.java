@@ -109,9 +109,9 @@ public class CodeBoardIME extends InputMethodService
     // non-pinned slots. The listener lives as long as the IME service does.
     private ClipboardManager.OnPrimaryClipChangedListener mClipChangedListener;
     // Suggested-word key ({suggest}): ONE button showing the Android spellchecker's correction
-    // for the word just typed (not a suggestion strip); tapping it replaces the word. All state
+    // for the word just typed (not a suggestion strip). Tapping it replaces the word. All state
     // below is only maintained while the current layout actually holds a {suggest} key.
-    private SpellCheckerSession mSpellSession;         // lazy; null if no spellchecker enabled
+    private SpellCheckerSession mSpellSession;         // lazy, null if no spellchecker enabled
     private String mSuggestionWord = null;             // the (misspelled) word being suggested for
     private String mSuggestionSuffix = "";             // trailing spaces after it, kept on replace
     private String mSuggestionReplacement = null;      // what tapping the key will type
@@ -127,7 +127,7 @@ public class CodeBoardIME extends InputMethodService
     // silently dead forever (observed on-device 2026-07-04: one process, zero answers, ever).
     // If a query gets no answer in time, recycle the session and re-ask once per word.
     // 4s, not shorter: healthy answers arrive in ~0.5s, but the service was also observed
-    // answering seconds late when degraded; recycling too eagerly discards those late answers
+    // answering seconds late when degraded. Recycling too eagerly discards those late answers
     // and just churns sessions (a 1.5s version did exactly that).
     private static final long SPELL_WATCHDOG_MS = 4000;
     private String mSpellRetriedWord = null; // the word already re-asked once, never twice
@@ -137,7 +137,8 @@ public class CodeBoardIME extends InputMethodService
             if (mSuggestionWord == null || mSuggestionReplacement != null) {
                 return; // answered, or nothing pending
             }
-            Log.d(getClass().getSimpleName(), "spellchecker unresponsive; recycling the session");
+            Log.d(getClass().getSimpleName(), "spellchecker unresponsive, recycling the session");
+            DebugLog.log("Spell", "session unresponsive, recycling it");
             if (mSpellSession != null) {
                 try {
                     mSpellSession.close();
@@ -146,7 +147,7 @@ public class CodeBoardIME extends InputMethodService
                 mSpellSession = null;
             }
             if (mSuggestionWord.equals(mSpellRetriedWord)) {
-                return; // already retried this word; the next keystroke gets the fresh session
+                return; // already retried this word. The next keystroke gets the fresh session
             }
             mSpellRetriedWord = mSuggestionWord;
             SpellCheckerSession fresh = getSpellSession();
@@ -160,12 +161,13 @@ public class CodeBoardIME extends InputMethodService
             }
         }
     };
-    // AI reword keys ({p1}..{p6}): one request at a time; see handleAiPromptKey.
+    // AI reword keys ({p1}..{p6}): one request at a time. See handleAiPromptKey.
     private boolean mAiRequestInFlight = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        DebugLog.init(this);
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             mClipChangedListener = new ClipboardManager.OnPrimaryClipChangedListener() {
@@ -206,7 +208,7 @@ public class CodeBoardIME extends InputMethodService
 
     /**
      * Reads the system clipboard and records its text into the stored history (dedup, capped).
-     * Skips clips flagged sensitive (password managers set that flag). Safe to call any time; the
+     * Skips clips flagged sensitive (password managers set that flag). Safe to call any time. The
      * clipboard page also calls it when it opens, so history self-heals if a change was missed.
      */
     private void recordPrimaryClip() {
@@ -336,7 +338,7 @@ public class CodeBoardIME extends InputMethodService
             case 17: //KEYCODE_CTRL_LEFT
                 // Ctrl and Shift share the exact same three-state logic (tap = one-shot, two
                 // quick taps = lock, tap while locked clears, long-press locks). The shared
-                // decision lives in ModifierStateMachine; see handleModifierTap.
+                // decision lives in ModifierStateMachine. See handleModifierTap.
                 handleModifierTap(false, ic);
                 break;
 
@@ -594,7 +596,7 @@ public class CodeBoardIME extends InputMethodService
 
     /**
      * One tap on Shift ({@code isShift}) or Ctrl. Both keys share the exact same three-state
-     * logic; the pure decision lives in {@link ModifierStateMachine} (unit-tested on the JVM),
+     * logic. The pure decision lives in {@link ModifierStateMachine} (unit-tested on the JVM),
      * this method only feeds it the double-tap timing and applies the result. Extracted so the
      * two keys can never drift apart again (they used to be hand-kept mirror images).
      */
@@ -650,7 +652,7 @@ public class CodeBoardIME extends InputMethodService
         }
 
         // Space long-press no longer opens the IME picker: the spacebar is now a cursor
-        // control. Dragging it horizontally moves the caret (see onSpaceCursorMove); a plain
+        // control. Dragging it horizontally moves the caret (see onSpaceCursorMove). A plain
         // hold-then-release still types a space.
 
         if (vibratorOn) {
@@ -828,7 +830,7 @@ public class CodeBoardIME extends InputMethodService
         String mCustomSymbolsSym3 = sharedPreferences.getCustomSymbolsSym3();
         String mCustomSymbolsSym4 = sharedPreferences.getCustomSymbolsSym4();
         // The top action row is an editable token row per page (the SYM page defaults to {ghost}
-        // where the main page has {emoji}); the clipboard page reuses the main action row.
+        // where the main page has {emoji}). The clipboard page reuses the main action row.
         String mActionRow = mKeyboardState == R.integer.keyboard_sym
                 ? sharedPreferences.getActionRowSym()
                 : sharedPreferences.getActionRowMain();
@@ -846,15 +848,15 @@ public class CodeBoardIME extends InputMethodService
                     || (splitMode.equals("auto")
                         && getResources().getConfiguration().screenWidthDp >= 600);
 
-            // Left/right margins only in split mode (a Gboard-style thumb gap on wide screens);
-            // normal mode is edge-to-edge. With the max-half-width cap the keys stay at their max
+            // Left/right margins only in split mode (a Gboard-style thumb gap on wide screens).
+            // Normal mode is edge-to-edge. With the max-half-width cap the keys stay at their max
             // size, so this just trades gap width for margin. Full height, nothing top/bottom.
             // Configurable via the "Split side margin (%)" setting (default 5%).
             float sidePadding = split ? sharedPreferences.getSplitSideMargin() : 0f;
             builder.setBox(Box.create(sidePadding, 0, 1 - 2 * sidePadding, 1));
 
             // In split mode each half is capped at 5 key-heights wide (so it stays near the thumb on
-            // very wide screens); the central gap absorbs the leftover width. computeSplitGapFraction
+            // very wide screens). The central gap absorbs the leftover width. computeSplitGapFraction
             // needs the row count to know the key height, so count the rows this page will build.
             int numRows;
             if (mKeyboardState == R.integer.keyboard_sym) {
@@ -935,8 +937,8 @@ public class CodeBoardIME extends InputMethodService
                 definitions.addClipboardActions(builder);
 
                 // Eight slots in four rows of two: pinned snippets first (marked 📌), the rest
-                // filled with clipboard history (newest first; the live clipboard is folded in
-                // when the page opens). Pins are set in settings; history records every copy.
+                // filled with clipboard history (newest first, the live clipboard is folded in
+                // when the page opens). Pins are set in settings. History records every copy.
                 recordPrimaryClip();
                 java.util.ArrayList<String> pins = new java.util.ArrayList<>();
                 for (String pin : new String[]{
@@ -977,7 +979,7 @@ public class CodeBoardIME extends InputMethodService
 
             Collection<Key> keyboardLayout = builder.build();
             mCurrentKeyboardLayoutView = mKeyboardUiFactory.createKeyboardView(this, keyboardLayout);
-            // A freshly built keyboard starts in the resting state; re-apply the current
+            // A freshly built keyboard starts in the resting state. Re-apply the current
             // shift/caps-lock and ctrl/ctrl-lock so the icons and labels match.
             mCurrentKeyboardLayoutView.applyShiftModifier(shift, shiftLock);
             mCurrentKeyboardLayoutView.applyCtrlModifier(ctrl, ctrlLock);
@@ -1019,8 +1021,8 @@ public class CodeBoardIME extends InputMethodService
     /**
      * One press of a scroll key acts like one click of a mouse wheel: it fires N discrete
      * arrow-key events (N = the "Scroll lines per click" setting). Android does not let an IME
-     * inject real mouse-wheel events into other apps, so arrow keys are the closest equivalent;
-     * remote-desktop clients forward them to the remote machine, where they scroll whatever has
+     * inject real mouse-wheel events into other apps, so arrow keys are the closest equivalent.
+     * Remote-desktop clients forward them to the remote machine, where they scroll whatever has
      * keyboard focus (a web page, a document) line by line.
      */
     private void sendScrollKeyEvents(InputConnection ic, int keyCode) {
@@ -1036,7 +1038,7 @@ public class CodeBoardIME extends InputMethodService
     // --- Suggested-word key ({suggest}) ---------------------------------------------------------
     //
     // A single button showing the Android spellchecker's correction for the word just typed
-    // ("wont" -> "won't"); tapping it replaces the word. Deliberately NOT a suggestion strip:
+    // ("wont" -> "won't"). Tapping it replaces the word. Deliberately NOT a suggestion strip:
     // one key, on whatever row the user puts {suggest}. All of this is skipped entirely when the
     // current layout has no {suggest} key.
 
@@ -1133,6 +1135,8 @@ public class CodeBoardIME extends InputMethodService
                     mSpellSession = tsm.newSpellCheckerSession(null, locale, this, false);
                     Log.d(getClass().getSimpleName(), "spellchecker session: locale=" + locale
                             + " created=" + (mSpellSession != null));
+                    DebugLog.log("Spell", "opened session locale=" + locale
+                            + " created=" + (mSpellSession != null));
                 }
             } catch (Exception e) {
                 Log.e(getClass().getSimpleName(), "getSpellSession: " + e.getMessage());
@@ -1145,7 +1149,7 @@ public class CodeBoardIME extends InputMethodService
      *  one, otherwise the system language. (Codeboard registers en_US, so this is English here.)
      *  Parses carefully: a subtype locale is an underscore string like "en_US", which must NOT be
      *  fed to new Locale(String) whole (that makes a bogus "en_us" language and the spellchecker
-     *  rejects the session); BCP-47 tags use hyphens. Both are normalised to hyphens here. */
+     *  rejects the session). BCP-47 tags use hyphens. Both are normalised to hyphens here. */
     private Locale spellLocale() {
         try {
             android.view.inputmethod.InputMethodManager imm =
@@ -1174,6 +1178,8 @@ public class CodeBoardIME extends InputMethodService
     public void onGetSentenceSuggestions(SentenceSuggestionsInfo[] results) {
         // The spellchecker's async answer. Pull the first single-word correction out of it.
         Log.d(getClass().getSimpleName(), "spellcheck answered: "
+                + (results == null ? "null" : results.length + " result(s)"));
+        DebugLog.log("Spell", "answered: "
                 + (results == null ? "null" : results.length + " result(s)"));
         postSuggestionToView(pickSentenceSuggestion(results));
     }
@@ -1270,7 +1276,7 @@ public class CodeBoardIME extends InputMethodService
     /**
      * A {pN} key was tapped: send the currently selected text to the user's OpenAI-compatible API
      * (OpenAI, Groq, OpenRouter, ... - set in Settings > AI reword) with that key's prompt, and
-     * replace the selection with the reply. One request at a time; feedback via Toasts (this
+     * replace the selection with the reply. One request at a time. Feedback via Toasts (this
      * keyboard has no suggestion strip, by design). If the selection changed while the request was
      * in flight, the reply goes to the clipboard instead of being inserted somewhere wrong (it
      * then also shows up on the clipboard page).
@@ -1300,10 +1306,21 @@ public class CodeBoardIME extends InputMethodService
             return;
         }
         final String selected = selectedSeq.toString();
+        final int promptNo = promptNumber;
         mAiRequestInFlight = true;
         toast("Asking the AI…");
-        AiRewordClient.reword(prefs.getAiBaseUrl(), apiKey, prefs.getAiModel(), prompt, selected,
-                mSuggestHandler, new AiRewordClient.Callback() {
+        DebugLog.log("AI", "p" + promptNo + " request: model=" + prefs.getAiModel()
+                + ", selection=" + selected.length() + " chars");
+        AiRewordClient.reword(prefs.getAiBaseUrl(), apiKey, prefs.getAiModel(),
+                prefs.getAiSystemPrompt(), prefs.getAiReasoning(), prompt, selected,
+                mSuggestHandler,
+                new AiRewordClient.Logger() {
+                    @Override
+                    public void log(String line) {
+                        DebugLog.log("AI", "p" + promptNo + " " + line);
+                    }
+                },
+                new AiRewordClient.Callback() {
                     @Override
                     public void onResult(String text) {
                         mAiRequestInFlight = false;
@@ -1319,7 +1336,7 @@ public class CodeBoardIME extends InputMethodService
     }
 
     /** Replace the selection with the AI reply, but only if it is still the same selection the
-     *  request was made for; otherwise park the reply on the clipboard so it is not lost. */
+     *  request was made for. Otherwise park the reply on the clipboard so it is not lost. */
     private void insertAiResult(String text, String originalSelection) {
         InputConnection ic = getCurrentInputConnection();
         CharSequence nowSelected = ic == null ? null : ic.getSelectedText(0);
@@ -1388,7 +1405,7 @@ public class CodeBoardIME extends InputMethodService
     /**
      * Central split-gap as a FRACTION of the keyboard width, so that each half of a split keyboard
      * is at most 5 key-heights wide (one key height = keyboard height / rows). On a wide screen the
-     * gap grows to eat the leftover width, keeping the halves near the thumbs; on a narrow screen it
+     * gap grows to eat the leftover width, keeping the halves near the thumbs. On a narrow screen it
      * falls back to {@link #MIN_SPLIT_GAP_FRACTION}. Returning a fraction (not key-widths) lets every
      * row reserve the same gap regardless of how many keys it holds, so the gap lines up across rows.
      * The "10" is the two halves of 5 key-heights each: gapPx = boxWidth - 10*keyHeight.
@@ -1439,7 +1456,7 @@ public class CodeBoardIME extends InputMethodService
             int importance = NotificationManager.IMPORTANCE_LOW;
             NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance);
             channel.setDescription(description);
-            // Register the channel with the system; you can't change the importance
+            // Register the channel with the system. You can't change the importance
             // or other notification behaviors after this
             NotificationManager notificationManager = getSystemService(NotificationManager.class);
             notificationManager.createNotificationChannel(channel);

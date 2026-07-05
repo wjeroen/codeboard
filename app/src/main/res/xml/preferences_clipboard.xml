@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Clipboard Page">
+        <Preference
+            android:key="clipboard_help"
+            android:selectable="false"
+            android:summary="The clipboard page (Ctrl+SYM or a {clip} key) has 8 slots. Pinned snippets (set below, marked 📌 on the keyboard) fill the first slots. The remaining slots show your most recent copies automatically. The Clear key on the page wipes the history."
+            android:title="How the clipboard page works" />
+        <EditTextPreference
+            android:defaultValue="@string/pin1"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin1"
+            android:title="Pin 1:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin2"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin2"
+            android:title="Pin 2:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin3"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin3"
+            android:title="Pin 3:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin4"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin4"
+            android:title="Pin 4:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin5"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin5"
+            android:title="Pin 5:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin6"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin6"
+            android:title="Pin 6:"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/pin7"
+            android:imeOptions="flagNoExtractUi"
+            android:key="pin7"
+            android:title="Pin 7:"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

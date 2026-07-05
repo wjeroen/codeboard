@@ -45,7 +45,7 @@ public class PopupKeyboardView extends View {
     private float cellH = 0;
     private int originX = 0; // popup top-left in absolute (screen) coordinates
     private int originY = 0;
-    private boolean isPreview = false;       // true = single-cell press preview; false = alternates grid
+    private boolean isPreview = false;       // true = single-cell press preview, false = alternates grid
     private String previewChar = "";         // text to show in the preview cell
     private Drawable previewIcon = null;      // icon to show in the preview cell (backspace/enter/arrows)
     private int previewSlot = 0;              // grid index the preview cell occupies (the one above the key)
@@ -85,7 +85,7 @@ public class PopupKeyboardView extends View {
 
     /**
      * Configure as the single-cell press preview. The window still spans the whole grid
-     * ({@code columns} x {@code rows}); only the {@code previewSlot} cell is drawn, holding the
+     * ({@code columns} x {@code rows}). Only the {@code previewSlot} cell is drawn, holding the
      * pressed character or icon.
      */
     public void configurePreview(String character, Drawable icon, boolean underline,

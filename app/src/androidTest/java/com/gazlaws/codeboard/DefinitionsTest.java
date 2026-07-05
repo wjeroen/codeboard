@@ -98,7 +98,7 @@ public class DefinitionsTest {
         for(Key key : builder.build()){
             assertNotNull(key.info);
             assertNotNull(key.box);
-            // a real key must have a code or output text; spacer gaps (home-row insets, split
+            // a real key must have a code or output text. Spacer gaps (home-row insets, split
             // gaps) legitimately have neither
             assertTrue(key.info.isSpacer || key.info.code != 0 || key.info.outputText != null);
         }

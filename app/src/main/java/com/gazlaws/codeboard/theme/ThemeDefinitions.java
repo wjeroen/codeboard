@@ -13,7 +13,7 @@ public class ThemeDefinitions {
      * THE one place that maps a "Choose Theme" list index to a theme (keep in sync with
      * res/values/array.xml). Index 0 is "System Default" and follows the OS dark-mode flag.
      * This switch used to be copy-pasted in CodeBoardIME and SettingsFragment and had already
-     * drifted (the settings copy ignored dark mode); both now call here.
+     * drifted (the settings copy ignored dark mode). Both now call here.
      */
     public static ThemeInfo byIndex(int index, boolean nightMode){
         switch (index) {

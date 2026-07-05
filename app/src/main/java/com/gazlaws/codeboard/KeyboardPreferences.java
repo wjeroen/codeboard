@@ -287,7 +287,7 @@ public class KeyboardPreferences {
 
     // --- AI reword ({p1}..{p6} keys) ---
 
-    /** Base URL of the OpenAI-compatible API. Default OpenAI; Groq is
+    /** Base URL of the OpenAI-compatible API. Default OpenAI. Groq is
      *  https://api.groq.com/openai/v1, OpenRouter https://openrouter.ai/api/v1. */
     public String getAiBaseUrl() {
         String s = read("ai_base_url", res.getString(R.string.ai_base_url));
@@ -312,6 +312,26 @@ public class KeyboardPreferences {
         String fallback = n == 1 ? res.getString(R.string.ai_prompt1) : "";
         String s = read("ai_prompt" + n, fallback);
         return s == null ? "" : s.trim();
+    }
+
+    /** Editable system prompt (the "reply with only the resulting text" discipline). Empty = none. */
+    public String getAiSystemPrompt() {
+        String s = read("ai_system_prompt", res.getString(R.string.ai_system_prompt));
+        return s == null ? "" : s.trim();
+    }
+
+    /** Reasoning-effort setting: "auto" (fast, per-model fallback), or the user's typed Custom
+     *  value (none/minimal/low/medium/high/off). Only matters for reasoning-capable models. */
+    public String getAiReasoning() {
+        String mode = read("ai_reasoning", "auto");
+        if (mode != null && mode.trim().equalsIgnoreCase("custom")) {
+            String custom = read("ai_reasoning_custom", "");
+            if (custom != null && !custom.trim().isEmpty()) {
+                return custom.trim().toLowerCase(java.util.Locale.US);
+            }
+            return "auto"; // Custom selected but left blank, fall back to Auto.
+        }
+        return "auto";
     }
 
     // --- Clipboard history (the non-pinned slots of the Ctrl+SYM page) ---

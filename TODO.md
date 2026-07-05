@@ -36,6 +36,11 @@ actually works (architecture, codebase map, build and install) is in the
       - **AI reword keys: user-tested WORKING** (2026-07-04 evening, with their real API key:
         "the llm prompt keys work well!!"). Still untested minor paths: the error toasts (no key
         set / nothing selected) and the "selection changed -> reply parked on the clipboard" path.
+      - **AI reword v6.5.0 additions (installed on the Fold4, need finger-testing)**: the new
+        System prompt setting, the Reasoning effort Auto/fallback (confirm GPT-5.x replies are now
+        fast, not medium-slow), and the general Debug log dialog (Diagnostics). Retry the earlier
+        Groq failure with a real Groq model name (e.g. `llama-3.3-70b-versatile`), and read the
+        Debug log if it still fails.
       - **Suggested-word reliability**: REBOOT THE PHONE (still untried), then finger-test.
         Late-day findings (2026-07-04): Gboard's spellchecker stopped answering ALL queries
         system-wide; force-stopping Gboard did not revive it; the user's evening field test:
@@ -123,6 +128,61 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Settings menu restructured into tap-in categories, git identity scrub, semicolon sweep**
+      (2026-07-05, still v6.5.0, installed on the Fold4 and confirmed working by the user):
+      - **Nested settings**: the flat screen is split into one file per category (`preferences.xml`
+        root plus layout_features / theme / custom_rows / clipboard / ai / backup_restore / about).
+        The root has Change keyboard plus 7 category rows you tap into, each with a back arrow.
+        AndroidX nested `<PreferenceScreen>` is no longer supported, so this uses one
+        `SettingsFragment` class per screen via `MainActivity.OnPreferenceStartFragmentCallback`
+        plus the fragment back stack. Every category except About opens with a "View Keyboard" /
+        "Click here to see changes" section, so you can test without leaving the screen. Layout and
+        Features leads with Set Keyboard Layout.
+      - **AI tweaks**: the System prompt summary now shows the user's text
+        (useSimpleSummaryProvider). Reasoning effort is now **Auto / Custom** (picking Custom reveals
+        a field to type the level) instead of the full none/minimal/low dropdown. The client-side
+        fallback ladder in `AiRewordClient` is unchanged.
+      - **Debug log** moved into the About screen as its third item (no separate Diagnostics
+        category). The `<think>` strip stayed reverted.
+      - **Git identity scrub**: 9 commits carried the real name/email
+        (jeroenrawillems / antonius.willems@gmail.com). Another session had already cleaned the
+        online branch up to an earlier point, but the local v6.3.0 and v6.4.0 commits (holding the
+        real work) were still stamped wrong and not online. Fixed by replaying those 3 commits onto
+        the clean online base as `wjeroen` (content byte-identical, nothing lost) and pushing
+        (fast-forward, the other session's fix left intact). Local and online now have zero leaked
+        identities.
+      - **Semicolon sweep**: 54 prose sentence-break semicolons removed from old code comments
+        across 14 files (real code semicolons and commented-out code left untouched). No em/en
+        dashes remain in scope.
+- [x] **AI reword: editable system prompt + reasoning control, plus a general Debug log**
+      (2026-07-05, v6.5.0, versionCode 30). Compiled green and installed on the Fold4. Still needs
+      hands-on testing with a real key and a valid provider model (see High Priority).
+      - **System prompt is now an editable setting** and is sent as a real `system` message
+        (before, the "reply with only the text" discipline was glued onto the end of the user
+        turn). Default text unchanged, so behaviour for the working OpenAI setup is the same or
+        cleaner. `KeyboardPreferences.getAiSystemPrompt`, `ai_system_prompt` preference.
+      - **Reasoning effort setting** (`ai_reasoning`, ListPreference, default **Auto**). Auto asks
+        reasoning-capable models to think as little as possible so replies are fast. A small
+        per-model table picks the lowest supported value up front (gpt-5.1+ and Qwen -> none,
+        gpt-5 family -> minimal, o-series / gpt-oss / DeepSeek-R -> low, plain models like
+        gpt-4o-mini -> send no field), then falls back down a **none -> minimal -> low -> off**
+        ladder if a value is rejected (only on a reasoning-related 400/422, so real errors are not
+        masked). Known models use [best value -> off], unknown models walk the whole ladder. A
+        manual pick (none/minimal/low/medium/high/off) is used verbatim with no fallback. All in
+        `AiRewordClient` (`resolveChain`, `knownReasoningDefault`, `requestWithFallback`).
+      - **Why this matters**: with no reasoning field, GPT-5-mini / GPT-5.4-mini defaulted to
+        MEDIUM reasoning, which is why they felt much slower than gpt-4o-mini.
+      - **General Debug log** (new `DebugLog` class, "Diagnostics" settings section). Logs ANY
+        feature, not just AI: AI requests, spellchecker session/answer/recycle events, backup
+        import/export, and errors. File-based (`filesDir/debug_log.txt`, kept OUT of the settings
+        Backup), trimmed to the most recent 1000 lines so it cannot grow without bound, mirrored to
+        logcat. The settings dialog shows the tail with Copy-all and Clear. Replaced the earlier
+        AI-only, 80-line, prefs-based log.
+      - **`<think>` stripping was tried and REVERTED** the same day (the user said it was not an
+        issue and could make things worse). Output is the raw model content again.
+      - **Groq help text** now spells out that each provider needs its own model names, with Groq
+        examples (`llama-3.3-70b-versatile`, `openai/gpt-oss-20b`). Most likely cause of the user's
+        Groq failure: a Groq base URL with an OpenAI model name (gpt-4o-mini), which Groq rejects.
 - [x] **Suggest-key overhaul + watchdog, AI reword v1, config cleanups** (2026-07-04, v6.4.0,
       versionCode 29; on-device verified by subagent test sweeps except where noted):
       - **Suggested-word key made to actually work on the Fold4** (the 6.3.0 version had never

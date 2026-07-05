@@ -67,7 +67,7 @@ public class KeyboardLayoutView extends ViewGroup {
         return false;
     }
 
-    /** Shows the spellchecker's correction on the {suggest} key(s); an empty string blanks them. */
+    /** Shows the spellchecker's correction on the {suggest} key(s). An empty string blanks them. */
     public void setSuggestion(String text){
         for (KeyboardButtonView button : getKeyboardButtons()){
             if (button.getKeyCode() == Definitions.CODE_SUGGESTION){

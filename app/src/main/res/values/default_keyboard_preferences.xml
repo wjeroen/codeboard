@@ -39,6 +39,7 @@
          Only prompt 1 ships with a default, as a working example; the API key is always empty. -->
     <string name="ai_base_url">https://api.openai.com/v1</string>
     <string name="ai_model">gpt-4o-mini</string>
+    <string name="ai_system_prompt">Reply with ONLY the resulting text: no explanation, no lead-in, no quotes around it. Keep the language of the text unless the instruction says otherwise.</string>
     <string name="ai_prompt1">Fix the spelling, grammar and punctuation of the following text without changing its meaning or tone.</string>
     <!-- Clipboard pins: empty by default; empty slots show clipboard history instead. -->
     <string name="pin1" />

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Theme">
+        <ListPreference
+            android:defaultValue="@integer/theme"
+            android:entries="@array/Themes"
+            android:entryValues="@array/ThemeValue"
+            android:key="theme"
+            android:title="Choose Theme" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="custom_theme"
+            android:title="Set Custom theme" />
+        <Preference
+            android:defaultValue="@integer/bg_color"
+            android:dependency="custom_theme"
+            android:key="bg_colour_picker"
+            android:title="Background colour" />
+        <Preference
+            android:defaultValue="@integer/fg_color"
+            android:dependency="custom_theme"
+            android:key="fg_colour_picker"
+            android:title="Foreground colour" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/borders"
+            android:key="borders"
+            android:title="@string/key_borders" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/navbar"
+            android:key="navbar"
+            android:title="Dynamic Navigation Bar" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/navbar_dark"
+            android:key="navbar_dark"
+            android:title="Navbar matches border color" />
+    </PreferenceCategory>
+</PreferenceScreen>

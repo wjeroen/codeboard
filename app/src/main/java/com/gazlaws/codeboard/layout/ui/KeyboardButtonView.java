@@ -26,7 +26,7 @@ import java.util.TimerTask;
 public class KeyboardButtonView extends View {
 
     private static final String TAG = "KeyboardButtonView";
-    // Gboard's default "key long press delay" is 300ms; the alternates grid opens then.
+    // Gboard's default "key long press delay" is 300ms. The alternates grid opens then.
     private static final int POPUP_DELAY_MS = 300;
     // Finger travel (in dp) per one-character cursor step when dragging the spacebar (smaller =
     // faster). Tunable.
@@ -198,7 +198,7 @@ public class KeyboardButtonView extends View {
      * Suggested-word key: draw the correction centered, shrunk to fit the key width. A correction
      * like "receive" is wider than a normal key, so full-size centered text would overflow onto
      * the neighbours (the bug the user saw). Scale the font down to fit, floored so it stays
-     * legible; if it still doesn't fit at the floor, clip to the key.
+     * legible. If it still doesn't fit at the floor, clip to the key.
      */
     private void drawSuggestionLabel(Canvas canvas) {
         float avail = this.getWidth() - uiTheme.buttonBodyPadding * 4f;
@@ -441,7 +441,7 @@ public class KeyboardButtonView extends View {
             popupWindow.setAnimationStyle(0);
         }
 
-        // showAtLocation/update want window coordinates; convert from screen by removing the
+        // showAtLocation/update want window coordinates. Convert from screen by removing the
         // window's on-screen offset (screenLoc - windowLoc).
         int winX = originX - (screenLoc[0] - windowLoc[0]);
         int winY = originY - (screenLoc[1] - windowLoc[1]);
@@ -626,7 +626,7 @@ public class KeyboardButtonView extends View {
             currentLabel = nextLabel;
             this.invalidate();
             // Keep an open press preview in sync (e.g. Ctrl's floating cell flips to CTRL the
-            // moment the key does; icon swaps already do this via swapIcon).
+            // moment the key does. Icon swaps already do this via swapIcon).
             if (isPopupShowing() && !popupIsGrid) {
                 showPreviewPopup();
             }

@@ -7,13 +7,13 @@ package com.gazlaws.codeboard;
  *
  * Both modifiers share the same three states and transitions (Gboard-style):
  *   off --tap--> one-shot (active) --tap--> off
- *   two quick taps, or a long-press, engage the lock; a tap while locked clears everything.
+ *   two quick taps, or a long-press, engage the lock. A tap while locked clears everything.
  *
  * Each transition also says which raw modifier key event (if any) the IME must send to the app
  * (DOWN = hold the modifier, UP = release it), so terminals and shortcut-aware apps stay in sync.
  *
  * The transition table is CHARACTERIZED from the pre-refactor code (v6.2.2), including its
- * quirks; see ModifierStateMachineTest. Change behaviour there first, then here.
+ * quirks. See ModifierStateMachineTest. Change behaviour there first, then here.
  */
 public final class ModifierStateMachine {
 
@@ -39,7 +39,7 @@ public final class ModifierStateMachine {
 
     /**
      * One tap on the modifier key. {@code isDoubleTap} is true when this tap follows the
-     * previous one within the double-tap window (the IME owns the clock; this class stays pure).
+     * previous one within the double-tap window (the IME owns the clock, this class stays pure).
      */
     public static Result onTap(boolean active, boolean locked, boolean isDoubleTap) {
         if (locked) {

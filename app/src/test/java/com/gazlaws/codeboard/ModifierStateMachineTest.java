@@ -50,7 +50,7 @@ public class ModifierStateMachineTest {
 
     @Test
     public void doubleTapFromOneShot_engagesLock_withoutASecondDown() {
-        // The first tap of the pair already sent DOWN; the second only sets the lock.
+        // The first tap of the pair already sent DOWN. The second only sets the lock.
         ModifierStateMachine.Result r = ModifierStateMachine.onTap(true, false, true);
         assertTrue(r.active);
         assertTrue(r.locked);
@@ -68,7 +68,7 @@ public class ModifierStateMachineTest {
 
     @Test
     public void tapInDefensiveLockedButInactiveState_stillClears_andSendsUp() {
-        // locked-but-not-active should be unreachable; the old code still sent UP, pin that.
+        // locked-but-not-active should be unreachable. The old code still sent UP, pin that.
         ModifierStateMachine.Result r = ModifierStateMachine.onTap(false, true, false);
         assertFalse(r.active);
         assertFalse(r.locked);

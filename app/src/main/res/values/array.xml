@@ -40,4 +40,12 @@
         <item>auto</item>
         <item>on</item>
     </string-array>
+    <string-array name="ReasoningEfforts">
+        <item>Auto (lowest/fastest each model allows)</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="ReasoningEffortValues">
+        <item>auto</item>
+        <item>custom</item>
+    </string-array>
 </resources>

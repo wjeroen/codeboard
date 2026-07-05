@@ -109,7 +109,7 @@ public class KeyboardLayoutRowBuilderTest {
         b.insertMidpointGap(0.2f, 12.5f);
         ArrayList<Key> result = b.build();
         assertEquals(4, result.size());
-        // two keys per side; the right half starts at 40 + 20
+        // two keys per side. The right half starts at 40 + 20
         assertEquals(60, result.get(2).box.x, 0.01);
     }
 

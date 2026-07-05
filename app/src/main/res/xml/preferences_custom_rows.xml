@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <Preference
+        android:key="token_help"
+        android:selectable="false"
+        android:summary="Every row text below accepts special keys as tokens: {esc} {tab} {sym} {clip} {left} {right} {up} {down} {home} {end} {pgup} {pgdn} {ins} {del} {f1}…{f12} {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp} {settings} {emoji} {scrollup} {scrolldown} {ghost} {suggest} {p1}…{p6}. Any other character stays a normal key. Empty rows are hidden (the bottom rows keep their fixed Ctrl, space and Enter). Only the letter rows, Shift, Ctrl, Space, Enter and Backspace are fixed. {suggest} is a single key showing the spellchecker's correction for the word you just typed. Tap it to apply. {p1}…{p6} send the selected text to your AI with prompt 1…6 (see the AI prompt keys section)."
+        android:title="Special keys in custom rows" />
+    <PreferenceCategory android:title="Main page rows">
+        <EditTextPreference
+            android:defaultValue="@string/input_action_main"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_action_main"
+            android:title="Action row (top)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_main"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_main"
+            android:title="Number/symbol row"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_main_2"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_main_2"
+            android:title="Extra row (optional, above the letters)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_main_bottom_left"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_main_bottom_left"
+            android:title="Bottom row, between Ctrl and space"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_main_bottom_right"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_main_bottom_right"
+            android:title="Bottom row, between space and Enter"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Sym page rows">
+        <EditTextPreference
+            android:defaultValue="@string/input_action_sym"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_action_sym"
+            android:title="Action row (top)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_sym"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_sym"
+            android:title="Symbol row 1"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_sym_2"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_sym_2"
+            android:title="Symbol row 2"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_sym_3"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_sym_3"
+            android:title="Symbol row 3 (optional)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_symbols_sym_4"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_symbols_sym_4"
+            android:title="Symbol row 4 (optional)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_sym_nav"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_sym_nav"
+            android:title="Navigation row (Home/End/Del/PgUp/PgDn)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_sym_fkeys"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_sym_fkeys"
+            android:title="F-key row (between Shift and Backspace)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_sym_bottom_left"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_sym_bottom_left"
+            android:title="Bottom row, between Ctrl and space"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@string/input_sym_bottom_right"
+            android:imeOptions="flagNoExtractUi"
+            android:key="input_sym_bottom_right"
+            android:title="Bottom row, between space and Enter"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

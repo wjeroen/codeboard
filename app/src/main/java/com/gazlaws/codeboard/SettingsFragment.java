@@ -26,7 +26,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.preference.EditTextPreference;
-import androidx.preference.EditTextPreferenceDialogFragmentCompat;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -39,14 +38,18 @@ import java.nio.charset.Charset;
 import com.gazlaws.codeboard.theme.IOnFocusListenable;
 import com.gazlaws.codeboard.theme.ThemeDefinitions;
 import com.gazlaws.codeboard.theme.ThemeInfo;
-//import com.pes.androidmaterialcolorpickerdialog.ColorPicker;
-//import com.pes.androidmaterialcolorpickerdialog.ColorPickerCallback;
 import com.github.evilbunny2008.androidmaterialcolorpickerdialog.ColorPicker;
 import com.github.evilbunny2008.androidmaterialcolorpickerdialog.ColorPickerCallback;
 
 import static android.provider.Settings.Secure.DEFAULT_INPUT_METHOD;
 
 
+/**
+ * One fragment class drives every settings screen. The root screen (no "screen" argument) shows
+ * the category list, and each category opens a fresh instance of this same class loading that
+ * category's XML (via MainActivity's OnPreferenceStartFragmentCallback). Because any given screen
+ * only holds some of the keys, every findPreference here is null-guarded.
+ */
 public class SettingsFragment extends PreferenceFragmentCompat implements IOnFocusListenable {
     KeyboardPreferences keyboardPreferences;
 
@@ -82,63 +85,119 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                         }
                     });
 
+    /** Maps the "screen" argument to its XML. No argument = the root category list. */
+    private static int screenResFor(String screen) {
+        if (screen == null) {
+            return R.xml.preferences;
+        }
+        switch (screen) {
+            case "layout": return R.xml.preferences_layout_features;
+            case "theme": return R.xml.preferences_theme;
+            case "custom_rows": return R.xml.preferences_custom_rows;
+            case "clipboard": return R.xml.preferences_clipboard;
+            case "ai": return R.xml.preferences_ai;
+            case "backup_restore": return R.xml.preferences_backup_restore;
+            case "about": return R.xml.preferences_about;
+            default: return R.xml.preferences;
+        }
+    }
+
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        setPreferencesFromResource(R.xml.preferences, rootKey);
+        Bundle args = getArguments();
+        String screen = args != null ? args.getString("screen") : null;
+        boolean isRoot = (screen == null);
+        setPreferencesFromResource(screenResFor(screen), rootKey);
         keyboardPreferences = new KeyboardPreferences(requireActivity());
+        DebugLog.init(requireActivity());
 
-        //  Declare a new thread to do a preference check
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                if (keyboardPreferences.isFirstStart()) {
-                    Intent i = new Intent(getActivity(), IntroActivity.class);
-                    startActivity(i);
-                    keyboardPreferences.setFirstStart(false);
-                }
-            }
-        });
-        t.start();
-
-        //Only allow numbers
-        String[] numberOnlyPrefereces = {"vibrate_ms", "font_size", "size_portrait",
-                "size_landscape", "split_side_margin", "scroll_lines", "ghost_opacity"};
-        for (String key : numberOnlyPrefereces) {
-            EditTextPreference editTextPreference = getPreferenceManager().findPreference(key);
-            editTextPreference.setOnBindEditTextListener(new EditTextPreference.OnBindEditTextListener() {
+        // First-run tutorial: only from the root screen, and only once.
+        if (isRoot) {
+            Thread t = new Thread(new Runnable() {
                 @Override
-                public void onBindEditText(@NonNull EditText editText) {
-                    editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+                public void run() {
+                    if (keyboardPreferences.isFirstStart()) {
+                        Intent i = new Intent(getActivity(), IntroActivity.class);
+                        startActivity(i);
+                        keyboardPreferences.setFirstStart(false);
+                    }
+                }
+            });
+            t.start();
+
+            Preference ime = findPreference("change_keyboard");
+            if (ime != null) {
+                ime.setSummary(getCurrentImeLabel(requireActivity().getApplicationContext()));
+            }
+        }
+
+        // Number-only fields (present only on the Layout and Features screen).
+        String[] numberOnlyPreferences = {"vibrate_ms", "font_size", "size_portrait",
+                "size_landscape", "split_side_margin", "scroll_lines", "ghost_opacity"};
+        for (String key : numberOnlyPreferences) {
+            EditTextPreference etp = findPreference(key);
+            if (etp != null) {
+                etp.setOnBindEditTextListener(new EditTextPreference.OnBindEditTextListener() {
+                    @Override
+                    public void onBindEditText(@NonNull EditText editText) {
+                        editText.setInputType(
+                                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+                    }
+                });
+            }
+        }
+
+        // Theme picker (Theme screen only).
+        ListPreference themePreference = findPreference("theme");
+        if (themePreference != null) {
+            if (keyboardPreferences.getCustomTheme()) {
+                themePreference.setSummary("Custom Theme is set");
+            } else {
+                themePreference.setSummary(
+                        getResources().getStringArray(R.array.Themes)[keyboardPreferences.getThemeIndex()]);
+            }
+            themePreference.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+                @Override
+                public boolean onPreferenceChange(Preference preference, Object newValue) {
+                    if (!keyboardPreferences.getCustomTheme()) {
+                        int index = Integer.parseInt(newValue.toString());
+                        preference.setSummary(getResources().getStringArray(R.array.Themes)[index]);
+                        setThemeByIndex(index);
+                        return true;
+                    }
+                    preference.setSummary("Custom Theme is set");
+                    return false;
                 }
             });
         }
 
-        ListPreference themePreference = (ListPreference) getPreferenceManager().findPreference("theme");
-        assert themePreference != null;
-        themePreference.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
-            @Override
-            public boolean onPreferenceChange(Preference preference, Object newValue) {
-                if (!keyboardPreferences.getCustomTheme()) {
-                    int index = Integer.parseInt(newValue.toString());
-                    preference.setSummary(getResources().getStringArray(R.array.Themes)[index]);
-                    setThemeByIndex(index);
+        // Reasoning effort (AI screen only): the Custom field only shows when "Custom" is chosen.
+        ListPreference reasoning = findPreference("ai_reasoning");
+        final EditTextPreference reasoningCustom = findPreference("ai_reasoning_custom");
+        if (reasoning != null && reasoningCustom != null) {
+            reasoningCustom.setVisible("custom".equals(reasoning.getValue()));
+            reasoning.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+                @Override
+                public boolean onPreferenceChange(Preference preference, Object newValue) {
+                    reasoningCustom.setVisible("custom".equals(newValue));
                     return true;
                 }
-                preference.setSummary("Custom Theme is set");
-                return false;
-            }
-        });
-
-        Bundle bundle = this.getArguments();
-//        Log.d(this.getClass().getSimpleName(), "onCreatePreferences: "+bundle );
-        if (bundle != null &&
-                (bundle.getInt("notification") == 1)) {
-            scrollToPreference("notification");
+            });
         }
 
+        // Notification shortcut deep-link: the setting now lives on Layout and Features.
+        if (isRoot && args != null && args.getInt("notification") == 1) {
+            final Preference layout = findPreference("screen_layout");
+            if (layout != null) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        layout.performClick();
+                    }
+                });
+            }
+        }
     }
-
-
 
     public static CharSequence getCurrentImeLabel(Context context) {
         CharSequence readableName = null;
@@ -159,9 +218,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
 
     @Override
     public boolean onPreferenceTreeClick(Preference preference) {
-
         if (preference == null || preference.getKey() == null) {
-            //Run Intent
             return false;
         }
         switch (preference.getKey()) {
@@ -172,10 +229,14 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                 preference.setSummary(getCurrentImeLabel(getActivity().getApplicationContext()));
                 break;
             case "bg_colour_picker":
-            case "fg_colour_picker":
+            case "fg_colour_picker": {
                 openColourPicker(preference.getKey());
-                getPreferenceManager().findPreference("theme").setSummary("Custom Theme is set");
+                Preference themePref = findPreference("theme");
+                if (themePref != null) {
+                    themePref.setSummary("Custom Theme is set");
+                }
                 break;
+            }
             case "restore_default":
                 confirmReset();
                 break;
@@ -187,6 +248,9 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                 break;
             case "import_settings":
                 launchImport();
+                break;
+            case "debug_log":
+                showDebugLog();
                 break;
             default:
                 break;
@@ -221,8 +285,10 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                 os.flush();
             }
             Toast.makeText(getActivity(), "Settings exported", Toast.LENGTH_SHORT).show();
+            DebugLog.log("Backup", "settings exported");
         } catch (Exception e) {
             Log.e(getClass().getSimpleName(), "writeSettingsToUri: " + e.getMessage(), e);
+            DebugLog.log("Backup", "export failed: " + e.getMessage());
             Toast.makeText(getActivity(), "Export failed", Toast.LENGTH_SHORT).show();
         } finally {
             closeQuietly(os);
@@ -241,12 +307,13 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
             }
             String json = new String(baos.toByteArray(), Charset.forName("UTF-8"));
             keyboardPreferences.importFromJson(json);
-            // Rebuild the screen so the imported values are reflected in the UI.
-            getPreferenceScreen().removeAll();
-            addPreferencesFromResource(R.xml.preferences);
             Toast.makeText(getActivity(), "Settings imported", Toast.LENGTH_SHORT).show();
+            DebugLog.log("Backup", "settings imported");
+            // Rebuild everything so the imported values show on every screen.
+            requireActivity().recreate();
         } catch (Exception e) {
             Log.e(getClass().getSimpleName(), "readSettingsFromUri: " + e.getMessage(), e);
+            DebugLog.log("Backup", "import failed: " + e.getMessage());
             Toast.makeText(getActivity(), "Import failed - not a valid settings file",
                     Toast.LENGTH_SHORT).show();
         } finally {
@@ -263,6 +330,45 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
         }
     }
 
+    /** Shows the app-wide debug log so the user can troubleshoot any feature (AI, spellchecker, ...). */
+    private void showDebugLog() {
+        java.util.List<String> lines = DebugLog.getLines(requireActivity());
+        // Copy gives the whole log. The dialog shows only the most recent lines so it stays snappy.
+        final String full = android.text.TextUtils.join("\n", lines);
+        int tail = 300;
+        String shown = lines.size() > tail
+                ? "… last " + tail + " of " + lines.size() + " lines (Copy gets them all) …\n"
+                        + android.text.TextUtils.join("\n",
+                                lines.subList(lines.size() - tail, lines.size()))
+                : full;
+        final String dialogText = lines.isEmpty()
+                ? "Nothing logged yet. Use the keyboard (for example an AI key), then reopen this."
+                : shown;
+        new AlertDialog.Builder(getActivity())
+                .setTitle("Debug log")
+                .setMessage(dialogText)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Copy", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                requireActivity().getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Debug log", full));
+                            Toast.makeText(getActivity(), "Log copied", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Clear", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        DebugLog.clear(requireActivity());
+                        Toast.makeText(getActivity(), "Log cleared", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
+
     private void confirmReset() {
         new AlertDialog.Builder(getActivity())
                 .setTitle("Reset?")
@@ -271,8 +377,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
                         keyboardPreferences.resetAllToDefault();
-                        getPreferenceScreen().removeAll();
-                        addPreferencesFromResource(R.xml.preferences);
+                        requireActivity().recreate();
                     }
                 })
                 .setNegativeButton("No", new DialogInterface.OnClickListener() {
@@ -298,9 +403,8 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
                         keyboardPreferences.setCustomSymbolsMain2(newValue);
                         keyboardPreferences.setCustomSymbolsSym2(newValue);
                         // The old "bottom row" symbols now live on the main page's extra rows
-                        // only; the bottom rows keep their editable comma/period defaults.
-                        getPreferenceScreen().removeAll();
-                        addPreferencesFromResource(R.xml.preferences);
+                        // only. The bottom rows keep their editable comma/period defaults.
+                        requireActivity().recreate();
                     }
                 })
                 .setNegativeButton("No", new DialogInterface.OnClickListener() {
@@ -313,7 +417,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
 
     private void setThemeByIndex(int index) {
         // Shared index -> theme mapping (ThemeDefinitions.byIndex). This copy used to have its
-        // own switch, which had drifted from the keyboard's: it ignored the system dark-mode
+        // own switch, which had drifted from the keyboard's, it ignored the system dark-mode
         // flag for "System Default" (index 0). Now both follow it.
         boolean nightMode = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO;
@@ -347,12 +451,13 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
         });
     }
 
-
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         if (hasFocus) {
-            Preference imePreference = (Preference) getPreferenceManager().findPreference("change_keyboard");
-            imePreference.setSummary(getCurrentImeLabel(getActivity().getApplicationContext()));
+            Preference imePreference = findPreference("change_keyboard");
+            if (imePreference != null) {
+                imePreference.setSummary(getCurrentImeLabel(getActivity().getApplicationContext()));
+            }
         }
     }
 }

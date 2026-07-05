@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Layout and Features">
+        <ListPreference
+            android:defaultValue="0"
+            android:entries="@array/Layouts"
+            android:entryValues="@array/Values"
+            android:key="layout"
+            android:title="Set Keyboard Layout"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="auto"
+            android:entries="@array/SplitModes"
+            android:entryValues="@array/SplitModeValues"
+            android:key="split_keyboard"
+            android:summary="Auto splits the keyboard into two halves on wide screens (tablets/foldables)"
+            android:title="Split keyboard" />
+        <EditTextPreference
+            android:defaultValue="@integer/split_side_margin"
+            android:imeOptions="flagNoExtractUi"
+            android:key="split_side_margin"
+            android:title="Split side margin (%)"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/sound"
+            android:key="sound"
+            android:title="@string/sound_on_keypress" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/vibrate"
+            android:key="vibrate"
+            android:title="@string/vibrate_on_keypress" />
+        <EditTextPreference
+            android:defaultValue="@integer/vibrate_length"
+            android:dependency="vibrate"
+            android:imeOptions="flagNoExtractUi"
+            android:key="vibrate_ms"
+            android:title="Vibration Length (ms)"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@integer/font_size"
+            android:imeOptions="flagNoExtractUi"
+            android:key="font_size"
+            android:title="Font Size"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@integer/size_portrait"
+            android:imeOptions="flagNoExtractUi"
+            android:key="size_portrait"
+            android:title="@string/keyboard_size"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@integer/size_landscape"
+            android:imeOptions="flagNoExtractUi"
+            android:key="size_landscape"
+            android:title="@string/keyboard_size_landscape"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="@integer/scroll_lines"
+            android:imeOptions="flagNoExtractUi"
+            android:key="scroll_lines"
+            android:summary="How many lines one press of a scroll key moves, like the lines-per-click setting of a mouse wheel. Used by the {scrollup} and {scrolldown} keys."
+            android:title="Scroll lines per click" />
+        <EditTextPreference
+            android:defaultValue="@integer/ghost_opacity"
+            android:imeOptions="flagNoExtractUi"
+            android:key="ghost_opacity"
+            android:summary="Keyboard visibility while ghost mode is on (toggled by the {ghost} key). 100 = solid, 5 = nearly invisible."
+            android:title="Ghost mode opacity (%)" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/notification"
+            android:key="notification"
+            android:title="Open keyboard using notification" />
+    </PreferenceCategory>
+</PreferenceScreen>

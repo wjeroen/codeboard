@@ -87,8 +87,11 @@ deciding whether to switch, this is what to expect:
 - **AI reword keys** (`{p1}`…`{p6}`, not on any default row): select text in any
   app, press a prompt key, and the selection is replaced by an AI's answer to
   "your prompt + the selection". Bring your own OpenAI-compatible API (OpenAI,
-  Groq, OpenRouter, a local server, ...): base URL, API key, model, and the six
-  prompts are all settings. Inspired by DictateKeyboard's rewording.
+  Groq, OpenRouter, a local server, ...): base URL, API key, model, an editable
+  system prompt, a reasoning-effort control (Auto keeps replies fast on thinking
+  models), and the six prompts are all settings. A separate **Debug log** (in the
+  Diagnostics settings) records what the keyboard is doing for troubleshooting.
+  Inspired by DictateKeyboard's rewording.
 - **Emoji page** (`{emoji}` key, on the main action row by default): category
   tabs, a scrollable grid, and a recently-used row, with ABC/space/backspace at
   the bottom.
@@ -307,7 +310,15 @@ committed, always keep that in secrets.
   status toasts; if you move the cursor before the reply lands, the reply is
   parked on the clipboard (and the clipboard page) instead of being inserted in
   the wrong place. Keys with an empty prompt do nothing. Prompt 1 ships with a
-  grammar-fixer as a working example.
+  grammar-fixer as a working example. The **System prompt** (the "reply with
+  only the text" instruction) is editable, and a **Reasoning effort** setting
+  defaults to Auto, which sends reasoning-capable models (GPT-5.x, o-series,
+  Groq gpt-oss) their lowest thinking level so replies stay fast, then falls
+  back safely if a model does not accept it. Plain models like gpt-4o-mini are
+  unaffected. Each provider needs its own model name, so a Groq base URL needs a
+  Groq model (for example `llama-3.3-70b-versatile` or `openai/gpt-oss-20b`),
+  not an OpenAI one. If a key seems to do nothing, the **Debug log** in the
+  Diagnostics settings section shows the last requests and any error.
 
 ---
 
@@ -438,22 +449,22 @@ stress/length marks kept as slide alternates.
 
 ## Settings reference
 
-Settings live in *Codeboard app → Settings*, backed by
-[`res/xml/preferences.xml`](app/src/main/res/xml/preferences.xml). Categories:
+Settings live in the *Codeboard app*. The main screen has **Change keyboard**
+(the system IME picker) at the top, then seven categories you tap into, each
+opening with a back arrow. Every category except **About** starts with a
+**View Keyboard** section (a "Click here to see changes" field, so you can test
+without leaving the screen). Each category is backed by its own file in
+[`res/xml/`](app/src/main/res/xml) (the root list is `preferences.xml`).
 
 | Category | What it controls |
 |---|---|
-| **View Keyboard** | Open the IME picker; a scratch text field to test typing. |
-| **Features** | Key-press sound, vibration (+ length in ms), font size, keyboard size (portrait and landscape), key-press preview, notification shortcut, **Scroll lines per click** (arrow events per `{scrollup}`/`{scrolldown}` press, default 3), **Ghost mode opacity (%)** (keyboard visibility while `{ghost}` is on, default 25). |
-| **Colour** | Theme picker, custom theme toggle with background/foreground color pickers, key borders, dynamic navigation-bar coloring. |
-| **Layout** | Base layout (QWERTY/AZERTY/Dvorak/QWERTZ), **Split keyboard (Off / Auto / On, Auto default)**, **Split side margin (%)** (default 5), and the **special-key token cheat sheet**. |
-| **Main page rows** | Editable token rows for the main page: action row (top), the number/symbol row, an optional extra row, and the two bottom-row segments beside the spacebar. |
-| **Sym page rows** | Editable token rows for the SYM page: action row, symbol rows 1-4 (3 and 4 optional), the navigation row (Home/End/Del/PgUp/PgDn), the F-key row between Shift and Backspace, and the two bottom-row segments beside the spacebar. |
-| **Clipboard page [Ctrl+SYM or {clip}]** | How the page works (pins fill first, history fills the rest) and the 7 pin snippet fields (empty by default). |
-| **AI reword [{p1}…{p6} keys]** | The OpenAI-compatible API base URL (OpenAI default; Groq `https://api.groq.com/openai/v1`, OpenRouter `https://openrouter.ai/api/v1`), your API key, the model name, and the six prompts behind `{p1}`…`{p6}`. |
-| **Backup** | Export / import all settings (see below). |
-| **Restore** | Reset everything to default, or reset just the symbols to the "Old Codeboard" layout. |
-| **About** | Restart the tutorial, and an "Open on GitHub" link to this fork. |
+| **Layout and Features** | **Set Keyboard Layout** (QWERTY/AZERTY/Dvorak/QWERTZ) at the top, **Split keyboard** (Off / Auto / On, Auto default), **Split side margin (%)** (default 5), key-press sound, vibration (+ length in ms), font size, keyboard size (portrait and landscape separately), **Scroll lines per click** (default 3), **Ghost mode opacity (%)** (default 25), and the notification shortcut. |
+| **Theme** | Theme picker, custom-theme toggle with background/foreground color pickers, key borders, and dynamic navigation-bar coloring. |
+| **Custom Rows** | The **special-key token cheat sheet**, then the editable **Main page rows** (action row, number/symbol row, optional extra row, and the two bottom-row segments) and **Sym page rows** (action row, symbol rows 1-4, the navigation row, the F-key row, and the two bottom-row segments). |
+| **Clipboard Page** | How the page works (pins fill first, history fills the rest) and the 7 pin snippet fields (empty by default). |
+| **AI prompt keys** | The OpenAI-compatible API base URL (OpenAI default, Groq `https://api.groq.com/openai/v1`, OpenRouter `https://openrouter.ai/api/v1`), your API key, the model name, an editable **System prompt** (its summary shows your text), a **Reasoning effort** setting (**Auto** keeps thinking as low as each model allows so replies stay fast, or **Custom** to type an explicit level), and the six prompts behind `{p1}`…`{p6}`. |
+| **Backup and Restore** | Export / import all settings, and reset everything to default or reset just the symbols to the "Old Codeboard" layout. |
+| **About** | Restart the tutorial, an "Open on GitHub" link, and the **Debug log** (a tappable on-device log of what the keyboard is doing for troubleshooting, capped at 1000 lines, not part of Backup). |
 
 ---
 
@@ -540,7 +551,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips), the suggested-word logic (a `SpellCheckerSession` fed per keystroke from `onUpdateSelection`, applied by `applySuggestion`, with a watchdog that recycles the session when Gboard's flaky spellchecker stops answering), and the AI reword keys (`handleAiPromptKey` + `AiRewordClient`). The Shift/Ctrl tap and long-press handling goes through one shared `handleModifierTap` / `applyModifierResult` pair, with the decisions made by `ModifierStateMachine`. |
 | `ModifierStateMachine.java` | The pure (no-Android, JVM-testable) three-state Shift/Ctrl logic: tap, double-tap lock, tap-while-locked, long-press, and which raw modifier key event each transition sends. Exists exactly once so the two modifier keys can never drift apart. |
-| `AiRewordClient.java` | Minimal OpenAI-compatible chat-completions client behind the `{p1}`…`{p6}` keys (OpenAI, Groq, OpenRouter, ... differ only by base URL/key/model). One background thread per request; handles gateways that report errors as HTTP 200. |
+| `AiRewordClient.java` | Minimal OpenAI-compatible chat-completions client behind the `{p1}`…`{p6}` keys (OpenAI, Groq, OpenRouter, ... differ only by base URL/key/model). One background thread per request. Sends the editable system prompt as a `system` message, and asks reasoning models for their lowest thinking level with a none -> minimal -> low -> off fallback. Handles gateways that report errors as HTTP 200. |
 | `layout/Box.java` | Normalized (0.0 to 1.0) rectangle used to position a key. |
 | `layout/Key.java` | Runtime model of a placed key (its `Box` + its `KeyInfo`). |
 | `layout/Definitions.java` | Concrete key/row definitions: the four base layouts (QWERTY/AZERTY/Dvorak/QWERTZ), the Gboard-style long-press rows (corner symbols + alternates) and bottom row, the arrows row, the copy/paste row, and custom symbol rows (incl. the editable top row; `addCustomRow` attaches digit fraction popups via `addDigitFractionPopup`). Also the **special-key token system**: `TOKENS` (the recognised names), `parseUnits` (splits a row string into characters and `{token}` units), and `addTokenKey` (the registry mapping each token to its key), plus the new action-code constants (`CODE_SETTINGS`, `CODE_EMOJI_PAGE`, `CODE_SCROLL_UP/DOWN`, `CODE_GHOST_MODE`, `CODE_CLIPBOARD_PAGE`). Per-letter long-press is split into shared accent **data** (`letterSymbol` / `letterAccents`) and per-layout **arrangement** (`addLetterKey`, the seam for future per-layout tuning; QWERTY keeps a hand-tuned arrangement inline). `splitCurrentRow` adds the central split gap to rows that have no manual split. |
@@ -559,11 +570,12 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 | `theme/ThemeInfo.java` | Data holder for a single theme's colors. |
 | `theme/IOnFocusListenable.java` | Small focus-callback interface. |
 | `KeyboardPreferences.java` | Every `SharedPreferences` read/write in one place (incl. the editable row texts, scroll lines, ghost opacity, the recent-emojis list, and the clipboard history), plus `exportToJson()` / `importFromJson()` for Backup. |
-| `SettingsFragment.java` | The settings screen logic, including the Storage Access Framework launchers for Backup. |
-| `MainActivity.java` | Launcher activity and the IME's settings host. |
+| `SettingsFragment.java` | Drives every settings screen from one class: the root category list and each category's sub-screen (chosen by a `screen` argument, with every `findPreference` null-guarded since a screen holds only some keys). Hosts the Storage Access Framework launchers for Backup, the colour pickers, the reset dialogs, the reasoning Auto/Custom toggle, and the Debug log dialog. |
+| `MainActivity.java` | Launcher activity and settings host. Implements `OnPreferenceStartFragmentCallback` so tapping a category opens its sub-screen on the fragment back stack, with a back arrow in the purple action bar. |
+| `DebugLog.java` | App-wide diagnostic log for any feature (AI, spellchecker, backup, errors). Appends timestamped lines to a private file, capped at the most recent 1000 lines and kept out of the Backup export, shown by the About screen's Debug log item. |
 | `IntroActivity.java` / `IntroFragment.java` | First-run tutorial (built on the AppIntro library). |
 | `NotificationReceiver.java` | Backs the "open keyboard using notification" feature. |
-| `res/xml/preferences.xml` | The settings screen definition. |
+| `res/xml/preferences.xml` | The root settings screen (the category list). Each category has its own file: `preferences_layout_features.xml`, `preferences_theme.xml`, `preferences_custom_rows.xml`, `preferences_clipboard.xml`, `preferences_ai.xml`, `preferences_backup_restore.xml`, `preferences_about.xml`. |
 | `res/xml/method.xml` | IME metadata: declares the single `en_US` subtype. |
 | `res/values/array.xml` | The Layouts and Themes lists shown in settings. |
 
@@ -586,7 +598,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | Application ID | `com.gazlaws.codeboard.fork` (distinct from the original `com.gazlaws.codeboard`, so both can be installed side by side) |
 | App name | "CodeBoard Fork" (placeholder, rename in `res/values/strings.xml`) |
-| Version | 6.4.0 (versionCode 29) |
+| Version | 6.5.0 (versionCode 30) |
 | Min SDK | 23 (Android 6.0) |
 | Target SDK | 35 |
 | Compile SDK | 34 |

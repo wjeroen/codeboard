@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="About">
+        <Preference android:title="Restart Tutorial">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:targetClass="com.gazlaws.codeboard.IntroActivity"
+                android:targetPackage="com.gazlaws.codeboard.fork" />
+        </Preference>
+        <Preference
+            android:summary="@string/github_summary"
+            android:title="Open on GitHub">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:data="https://github.com/wjeroen/codeboard" />
+        </Preference>
+        <Preference
+            android:key="debug_log"
+            android:summary="A running log of what the keyboard is doing (AI requests, spellchecker, backup, errors), handy for troubleshooting any feature. Kept on this device only, capped at the most recent 1000 lines, and not included in the settings Backup."
+            android:title="Debug log" />
+    </PreferenceCategory>
+</PreferenceScreen>

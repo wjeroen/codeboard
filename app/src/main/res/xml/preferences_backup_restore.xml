@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="View Keyboard">
+        <EditTextPreference
+            android:imeOptions="flagNoExtractUi"
+            android:key="edit_dialog"
+            android:title="@string/reopen_hint" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Backup">
+        <Preference
+            android:key="export_settings"
+            android:summary="Save all settings and custom symbols to a file. Heads-up: this includes your AI API key (if set), so treat the exported file like a secret."
+            android:title="Export settings" />
+        <Preference
+            android:key="import_settings"
+            android:summary="Restore settings from a previously exported file"
+            android:title="Import settings" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="Restore">
+        <Preference
+            android:key="restore_default"
+            android:title="Reset to default" />
+        <Preference
+            android:key="restore_old"
+            android:title="Reset symbols to Old Codeboard layout" />
+    </PreferenceCategory>
+</PreferenceScreen>

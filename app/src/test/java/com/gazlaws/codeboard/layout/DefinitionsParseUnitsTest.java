@@ -27,7 +27,7 @@ public class DefinitionsParseUnitsTest {
 
     @Test
     public void defaultSymRowWithLoneBracesStaysLiteral() {
-        // The stock SYM row contains { and } as typing keys; they must never be eaten as tokens.
+        // The stock SYM row contains { and } as typing keys. They must never be eaten as tokens.
         List<String> units = Definitions.parseUnits("\\|/[]{}<>:");
         assertEquals(Arrays.asList("\\", "|", "/", "[", "]", "{", "}", "<", ">", ":"), units);
     }
@@ -59,7 +59,7 @@ public class DefinitionsParseUnitsTest {
 
     @Test
     public void tokenNamesAreCaseInsensitive() {
-        // The unit keeps the user's casing; recognition (and later dispatch) lowercases.
+        // The unit keeps the user's casing. Recognition (and later dispatch) lowercases.
         assertEquals(Arrays.asList("{ESC}"), Definitions.parseUnits("{ESC}"));
     }
 

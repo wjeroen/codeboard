@@ -2,7 +2,7 @@ package com.gazlaws.codeboard.layout;
 
 /**
  * Static emoji data for the emoji page ({emoji} key): the category tab glyphs and the emojis in
- * each category. Index 0 is the "recent" category; it is empty here and filled at runtime from
+ * each category. Index 0 is the "recent" category. It is empty here and filled at runtime from
  * preferences (KeyboardPreferences.getRecentEmojis). The set sticks to widely-supported emoji
  * (roughly Unicode 13 and older) so nothing renders as a tofu box on current devices.
  */

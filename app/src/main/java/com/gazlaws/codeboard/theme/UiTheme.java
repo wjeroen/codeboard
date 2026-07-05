@@ -54,7 +54,7 @@ public class UiTheme {
         // button body
         theme.buttonBodyPaint.setColor(info.backgroundColor);
         // Popup cell shading. Two levels (preview / press = subtler, selected option = stronger).
-        // Lift toward white on dark themes; on a bright theme darken toward black instead, so the
+        // Lift toward white on dark themes. On a bright theme darken toward black instead, so the
         // cell still contrasts with the light keyboard.
         int popupContrast = ColorUtils.calculateLuminance(info.backgroundColor) > BRIGHT_THEME_LUMINANCE
                 ? Color.BLACK : Color.WHITE;

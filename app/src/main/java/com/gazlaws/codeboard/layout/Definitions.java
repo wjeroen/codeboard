@@ -42,8 +42,8 @@ public class Definitions {
     private static final float SPLIT_END_SPACER = 0.4f;
     // Split mode is signalled by the central-gap FRACTION passed to each row method (splitGap <= 0
     // means "not split"). The fraction is computed per-build in CodeBoardIME so that each half of
-    // the keyboard is capped at 5 key-heights wide (the gap absorbs the rest on very wide screens);
-    // see CodeBoardIME.computeSplitGapFraction. Rows reserve the gap as a fixed fraction of their
+    // the keyboard is capped at 5 key-heights wide (the gap absorbs the rest on very wide screens).
+    // See CodeBoardIME.computeSplitGapFraction. Rows reserve the gap as a fixed fraction of their
     // width (KeyboardLayoutRowBuilder), so it stays identical across rows regardless of key count.
 
     public Definitions(Context current) {
@@ -101,7 +101,7 @@ public class Definitions {
     }
 
     /** Adds one parsed unit to the current row: a special key for a "{token}" unit, otherwise a
-     *  plain character key (digits keep their Gboard fraction popup; comma/period keep their
+     *  plain character key (digits keep their Gboard fraction popup. Comma/period keep their
      *  punctuation popups, so the bottom-row keys stay Gboard-style wherever they are placed). */
     private void addUnitKey(KeyboardLayoutBuilder keyboard, String unit) {
         if (unit.length() > 1 && unit.charAt(0) == '{') {
@@ -134,7 +134,7 @@ public class Definitions {
             case "esc": kb.addKey("Esc", CODE_ESCAPE); break;
             case "tab": kb.addTabKey(); break;
             case "sym":
-                // "SYM" normally; while Ctrl is held it becomes the clipboard icon (Ctrl+SYM opens
+                // "SYM" normally. While Ctrl is held it becomes the clipboard icon (Ctrl+SYM opens
                 // the clipboard page), matching the dedicated {clip} key's icon.
                 kb.addKey("SYM", CODE_SYMBOLS)
                         .onCtrlShowIcon(context.getDrawable(R.drawable.ic_clipboard_24dp));
@@ -166,7 +166,7 @@ public class Definitions {
             case "scrolldown": kb.addKey(context.getDrawable(R.drawable.ic_scroll_down_24dp), CODE_SCROLL_DOWN).asRepeatable(); break;
             case "ghost": kb.addKey(context.getDrawable(R.drawable.ic_ghost_24dp), CODE_GHOST_MODE); break;
             case "suggest":
-                // The suggested-word key: starts blank; CodeBoardIME writes the current spellcheck
+                // The suggested-word key: starts blank. CodeBoardIME writes the current spellcheck
                 // correction onto it at runtime (KeyboardLayoutView.setSuggestion). Made wide by
                 // default (3 key-widths) and marked as a suggestion so its text shrinks to fit,
                 // since a correction like "receive" needs more room than a normal 1-wide key.
@@ -194,7 +194,7 @@ public class Definitions {
         for (String unit : parseUnits(symbols)) {
             addUnitKey(keyboard, unit);
         }
-        // Split rows up to ~12.5 width units down the middle; wider rows stay full-width.
+        // Split rows up to ~12.5 width units down the middle. Wider rows stay full-width.
         if (splitGap > 0) keyboard.splitCurrentRow(splitGap, 12.5f);
     }
 
@@ -224,7 +224,7 @@ public class Definitions {
     // which cell is the default) is the part that should depend on where the key sits, so it is
     // kept separate: addLetterKey() is the single seam to make it per-layout later (e.g. put the
     // default on the side nearest the key, or reorder symbols per layout). For now every non-QWERTY
-    // layout uses one generic arrangement here; QWERTY keeps its own hand-tuned arrangement in
+    // layout uses one generic arrangement here. QWERTY keeps its own hand-tuned arrangement in
     // addGboardQwertyRows (the reference). See TODO.md.
 
     /** The corner/default symbol for a letter (layout-independent), or null for none. */
@@ -267,7 +267,7 @@ public class Definitions {
     }
 
     /** Adds a letter key with the shared symbol + accents in a GENERIC arrangement (symbol is the
-     *  default, then the accents, up to 6 columns). This arrangement is the per-layout seam; QWERTY
+     *  default, then the accents, up to 6 columns). This arrangement is the per-layout seam. QWERTY
      *  overrides it with its own hand-tuned positions in addGboardQwertyRows. */
     public static KeyboardLayoutBuilder addLetterKey(KeyboardLayoutBuilder kb, char c) {
         kb.addKey(c).onShiftUppercase();
@@ -375,7 +375,7 @@ public class Definitions {
     }
 
     // Dvorak with the Gboard treatment (corner symbols + popups), generic midpoint split. The
-    // leading "!" stays a plain key; the row-1 Enter is dropped (the shared bottom row has Enter).
+    // leading "!" stays a plain key. The row-1 Enter is dropped (the shared bottom row has Enter).
     public static void addDvorakRows(KeyboardLayoutBuilder keyboard, float splitGap) {
         boolean split = splitGap > 0;
         float shiftSize = split ? 1.0f : 1.5f;
@@ -430,7 +430,7 @@ public class Definitions {
     }
 
     // Gboard-style QWERTY: every letter carries a corner symbol and a long-press popup.
-    // Popup chars are listed in on-screen order (top-left to bottom-right); the second
+    // Popup chars are listed in on-screen order (top-left to bottom-right). The second
     // argument of withPopup is the default (typed on a hold-and-lift without sliding).
     public static void addGboardQwertyRows(KeyboardLayoutBuilder keyboard) {
         addGboardQwertyRows(keyboard, 0f);
@@ -500,12 +500,12 @@ public class Definitions {
     /**
      * The shared bottom row (both pages): fixed Ctrl, space, and Enter, with editable token
      * segments between Ctrl and space and between space and Enter (main page defaults: "," and
-     * "."; SYM page defaults: {f8}{f9}{f10} and {f11}{f12}). Laid out to line up under the bottom
+     * ".". SYM page defaults: {f8}{f9}{f10} and {f11}{f12}). Laid out to line up under the bottom
      * letter row: Ctrl/Enter take the Shift/Backspace width (1 + SPLIT_END_SPACER in split, 1.5
      * normally), custom keys stay letter-width (1.0), the spacebar takes the rest. The row is NOT
-     * split; to keep the widths matching the (split) letter rows it scales to their total: the
+     * split. To keep the widths matching the (split) letter rows it scales to their total: the
      * letter rows hold 2*(5 + SPLIT_END_SPACER) key-units across (1 - gap) of the width, so
-     * rowTotal = that / (1 - gap); normally it is 10.
+     * rowTotal = that / (1 - gap). Normally it is 10.
      */
     public void addBottomRow(KeyboardLayoutBuilder keyboard, String leftSymbols, String rightSymbols,
                              float splitGap) {
