@@ -11,8 +11,8 @@ android {
         applicationId "com.gazlaws.codeboard.fork"
         minSdkVersion 23
         targetSdk 35
-        versionCode 27
-        versionName "6.2.2"
+        versionCode 28
+        versionName "6.3.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

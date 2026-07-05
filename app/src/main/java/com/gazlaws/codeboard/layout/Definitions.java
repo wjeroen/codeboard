@@ -27,6 +27,7 @@ public class Definitions {
     public static final int CODE_GHOST_MODE = 53747;     // toggle the transparent non-pushing keyboard
     public static final int CODE_CLIPBOARD_PAGE = 53748; // open the clipboard page directly
     public static final int CODE_CLIPBOARD_CLEAR = 53749; // wipe the stored clipboard history
+    public static final int CODE_SUGGESTION = 53750;      // apply the spellcheck word suggestion
     // Split-mode stagger inset: the home/bottom letter rows are inset by this many key-widths at
     // each outer end, and Shift/Backspace (plus the bottom row's Ctrl/Enter) grow by the same
     // amount so the columns line up. About 2/5 of a key, per the Gboard reference. One knob to tune.
@@ -60,7 +61,8 @@ public class Definitions {
             "esc", "tab", "sym", "clip", "left", "right", "up", "down", "home", "end",
             "pgup", "pgdn", "ins", "del", "selectall", "cut", "copy", "paste", "undo", "redo",
             "space", "enter", "bksp", "backspace", "settings", "emoji", "scrollup", "scrolldown",
-            "ghost", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"));
+            "ghost", "suggest",
+            "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"));
 
     private static boolean isKnownToken(String token) {
         return TOKENS.contains(token.toLowerCase(Locale.ROOT));
@@ -69,8 +71,9 @@ public class Definitions {
     /**
      * Splits a custom-row string into units: one "{token}" unit per recognised token, otherwise
      * one unit per character. A brace that does not open a known token stays a literal character.
+     * Package-visible so DefinitionsParseUnitsTest can characterize it on the JVM.
      */
-    private static List<String> parseUnits(String symbols) {
+    static List<String> parseUnits(String symbols) {
         List<String> units = new ArrayList<>();
         int i = 0;
         while (i < symbols.length()) {
@@ -154,6 +157,11 @@ public class Definitions {
             case "scrollup": kb.addKey(context.getDrawable(R.drawable.ic_scroll_up_24dp), CODE_SCROLL_UP).asRepeatable(); break;
             case "scrolldown": kb.addKey(context.getDrawable(R.drawable.ic_scroll_down_24dp), CODE_SCROLL_DOWN).asRepeatable(); break;
             case "ghost": kb.addKey(context.getDrawable(R.drawable.ic_ghost_24dp), CODE_GHOST_MODE); break;
+            case "suggest":
+                // The suggested-word key: starts blank; CodeBoardIME writes the current
+                // spellcheck correction onto it at runtime (KeyboardLayoutView.setSuggestion).
+                kb.addKey("", CODE_SUGGESTION);
+                break;
             default:
                 // f1..f12 (F1 = -6 ... F12 = -17, the existing SYM-page codes)
                 if (token.length() >= 2 && token.charAt(0) == 'f') {

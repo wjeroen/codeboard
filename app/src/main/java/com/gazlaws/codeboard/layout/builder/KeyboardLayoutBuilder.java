@@ -257,4 +257,10 @@ public class KeyboardLayoutBuilder {
         currentKey.cornerLabel = label;
         return this;
     }
+
+    /** Marks the current key as a clipboard snippet slot (left-aligned, smaller, clipped label). */
+    public KeyboardLayoutBuilder asSnippet(){
+        currentKey.isSnippet = true;
+        return this;
+    }
 }

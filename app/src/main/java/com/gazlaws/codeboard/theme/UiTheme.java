@@ -20,6 +20,7 @@ public class UiTheme {
     public Paint previewBodyPaint;
     public Paint popupSelectedPaint;
     public Paint cornerPaint;
+    public Paint snippetPaint;
     public float buttonBodyBorderRadius = 8.0f;
     public boolean enablePreview = false;
     public boolean enableBorder;
@@ -32,6 +33,7 @@ public class UiTheme {
         this.previewBodyPaint = new Paint();
         this.popupSelectedPaint = new Paint();
         this.cornerPaint = new Paint();
+        this.snippetPaint = new Paint();
         backgroundColor = 0xff000000;
     }
 
@@ -70,6 +72,13 @@ public class UiTheme {
         theme.cornerPaint.setTextAlign(Paint.Align.RIGHT);
         theme.cornerPaint.setAntiAlias(true);
         theme.cornerPaint.setTypeface(Typeface.DEFAULT);
+        // clipboard snippet text: left-aligned at ~2/3 of the key font so the START of a long
+        // snippet is what shows on the clipboard page (drawn clipped in KeyboardButtonView)
+        theme.snippetPaint.setColor(info.foregroundColor);
+        theme.snippetPaint.setTextSize(theme.fontHeight * 0.66f);
+        theme.snippetPaint.setTextAlign(Paint.Align.LEFT);
+        theme.snippetPaint.setAntiAlias(true);
+        theme.snippetPaint.setTypeface(Typeface.DEFAULT);
 
         return theme;
     }

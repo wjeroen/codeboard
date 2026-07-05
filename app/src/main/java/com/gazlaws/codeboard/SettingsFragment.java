@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -311,30 +312,12 @@ public class SettingsFragment extends PreferenceFragmentCompat implements IOnFoc
     }
 
     private void setThemeByIndex(int index) {
-        ThemeInfo themeInfo;
-        switch (index) {
-            case 1:
-                themeInfo = ThemeDefinitions.MaterialDark();
-                break;
-            case 2:
-                themeInfo = ThemeDefinitions.MaterialWhite();
-                break;
-            case 3:
-                themeInfo = ThemeDefinitions.PureBlack();
-                break;
-            case 4:
-                themeInfo = ThemeDefinitions.White();
-                break;
-            case 5:
-                themeInfo = ThemeDefinitions.Blue();
-                break;
-            case 6:
-                themeInfo = ThemeDefinitions.Purple();
-                break;
-            default:
-                themeInfo = ThemeDefinitions.Default();
-                break;
-        }
+        // Shared index -> theme mapping (ThemeDefinitions.byIndex). This copy used to have its
+        // own switch, which had drifted from the keyboard's: it ignored the system dark-mode
+        // flag for "System Default" (index 0). Now both follow it.
+        boolean nightMode = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO;
+        ThemeInfo themeInfo = ThemeDefinitions.byIndex(index, nightMode);
         keyboardPreferences.setBgColor(String.valueOf(themeInfo.backgroundColor));
         keyboardPreferences.setFgColor(String.valueOf(themeInfo.foregroundColor));
     }

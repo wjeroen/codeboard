@@ -32,6 +32,11 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
+import android.view.textservice.SentenceSuggestionsInfo;
+import android.view.textservice.SpellCheckerSession;
+import android.view.textservice.SuggestionsInfo;
+import android.view.textservice.TextInfo;
+import android.view.textservice.TextServicesManager;
 import android.media.MediaPlayer; // for keypress sound
 
 import androidx.core.app.ActivityCompat;
@@ -65,7 +70,8 @@ import static android.view.inputmethod.InputMethodManager.HIDE_NOT_ALWAYS;
 
 
 public class CodeBoardIME extends InputMethodService
-        implements KeyboardView.OnKeyboardActionListener {
+        implements KeyboardView.OnKeyboardActionListener,
+        SpellCheckerSession.SpellCheckerSessionListener {
     private static final String NOTIFICATION_CHANNEL_ID = "Codeboard";
     EditorInfo sEditorInfo;
     private boolean vibratorOn;
@@ -100,6 +106,14 @@ public class CodeBoardIME extends InputMethodService
     // Clipboard history: every copy is recorded (newest first) and shown in the clipboard page's
     // non-pinned slots. The listener lives as long as the IME service does.
     private ClipboardManager.OnPrimaryClipChangedListener mClipChangedListener;
+    // Suggested-word key ({suggest}): ONE button showing the Android spellchecker's correction
+    // for the word just typed (not a suggestion strip); tapping it replaces the word. All state
+    // below is only maintained while the current layout actually holds a {suggest} key.
+    private SpellCheckerSession mSpellSession;         // lazy; null if no spellchecker enabled
+    private String mSuggestionWord = null;             // the (misspelled) word being suggested for
+    private String mSuggestionSuffix = "";             // trailing spaces after it, kept on replace
+    private String mSuggestionReplacement = null;      // what tapping the key will type
+    private String mLastQueriedWord = null;            // dedup: don't re-query on every cursor event
 
     @Override
     public void onCreate() {
@@ -121,6 +135,10 @@ public class CodeBoardIME extends InputMethodService
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null && mClipChangedListener != null) {
             cm.removePrimaryClipChangedListener(mClipChangedListener);
+        }
+        if (mSpellSession != null) {
+            mSpellSession.close();
+            mSpellSession = null;
         }
         super.onDestroy();
     }
@@ -217,6 +235,9 @@ public class CodeBoardIME extends InputMethodService
             case Definitions.CODE_SCROLL_DOWN:
                 sendScrollKeyEvents(ic, KeyEvent.KEYCODE_DPAD_DOWN);
                 break;
+            case Definitions.CODE_SUGGESTION:
+                applySuggestion(ic);
+                break;
             case -1:
                 //SYM
                 if (mKeyboardState == R.integer.keyboard_normal && !ctrl) {
@@ -243,67 +264,16 @@ public class CodeBoardIME extends InputMethodService
                 shiftKeyUpdateView();
                 break;
 
-            case 17: { //KEYCODE_CTRL_LEFT
-                // Ctrl uses the SAME three-state logic as Shift (below): tap = one-shot, two quick
-                // taps = lock, a tap while locked clears it, long-press also locks (onKeyLongPress).
-                long nowCtrl = SystemClock.uptimeMillis();
-                boolean ctrlDoubleTap = (nowCtrl - mLastCtrlTapMs) < MODIFIER_DOUBLE_TAP_MS;
-                mLastCtrlTapMs = nowCtrl;
-                if (ctrlLock) {
-                    // Ctrl lock on: a tap turns it (and ctrl) off.
-                    ctrlLock = false;
-                    ctrl = false;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT));
-                } else if (ctrlDoubleTap) {
-                    // Two quick taps engage ctrl lock.
-                    ctrlLock = true;
-                    if (!ctrl) {
-                        ctrl = true;
-                        ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
-                    }
-                } else if (ctrl) {
-                    // Single tap while ctrl is on: drop ctrl.
-                    ctrl = false;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT));
-                } else {
-                    // Single tap: one-shot ctrl.
-                    ctrl = true;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
-                }
-                controlKeyUpdateView();
+            case 17: //KEYCODE_CTRL_LEFT
+                // Ctrl and Shift share the exact same three-state logic (tap = one-shot, two
+                // quick taps = lock, tap while locked clears, long-press locks). The shared
+                // decision lives in ModifierStateMachine; see handleModifierTap.
+                handleModifierTap(false, ic);
                 break;
-            }
 
-            case 16: { //KEYCODE_SHIFT_LEFT
-                // Tap = one-shot shift; two quick taps = caps lock (like Gboard); a tap while
-                // caps-locked clears it. Long-press also toggles caps lock (see onKeyLongPress).
-                long nowShift = SystemClock.uptimeMillis();
-                boolean shiftDoubleTap = (nowShift - mLastShiftTapMs) < MODIFIER_DOUBLE_TAP_MS;
-                mLastShiftTapMs = nowShift;
-                if (shiftLock) {
-                    // Caps lock on: a tap turns it (and shift) off.
-                    shiftLock = false;
-                    shift = false;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT));
-                } else if (shiftDoubleTap) {
-                    // Two quick taps engage caps lock.
-                    shiftLock = true;
-                    if (!shift) {
-                        shift = true;
-                        ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT));
-                    }
-                } else if (shift) {
-                    // Single tap while shifted: drop shift.
-                    shift = false;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT));
-                } else {
-                    // Single tap: one-shot shift.
-                    shift = true;
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT));
-                }
-                shiftKeyUpdateView();
+            case 16: //KEYCODE_SHIFT_LEFT
+                handleModifierTap(true, ic);
                 break;
-            }
 
             default: {
                 int meta = 0;
@@ -553,32 +523,61 @@ public class CodeBoardIME extends InputMethodService
         clearLongPressTimer();
     }
 
+    /**
+     * One tap on Shift ({@code isShift}) or Ctrl. Both keys share the exact same three-state
+     * logic; the pure decision lives in {@link ModifierStateMachine} (unit-tested on the JVM),
+     * this method only feeds it the double-tap timing and applies the result. Extracted so the
+     * two keys can never drift apart again (they used to be hand-kept mirror images).
+     */
+    private void handleModifierTap(boolean isShift, InputConnection ic) {
+        long now = SystemClock.uptimeMillis();
+        boolean doubleTap = (now - (isShift ? mLastShiftTapMs : mLastCtrlTapMs)) < MODIFIER_DOUBLE_TAP_MS;
+        if (isShift) {
+            mLastShiftTapMs = now;
+        } else {
+            mLastCtrlTapMs = now;
+        }
+        ModifierStateMachine.Result result = ModifierStateMachine.onTap(
+                isShift ? shift : ctrl,
+                isShift ? shiftLock : ctrlLock,
+                doubleTap);
+        applyModifierResult(isShift, ic, result);
+    }
+
+    /** Writes a ModifierStateMachine result back: the state fields, the raw modifier key event
+     *  the app should see, and the key's visual state. */
+    private void applyModifierResult(boolean isShift, InputConnection ic,
+                                     ModifierStateMachine.Result result) {
+        int keyCode = isShift ? KeyEvent.KEYCODE_SHIFT_LEFT : KeyEvent.KEYCODE_CTRL_LEFT;
+        if (isShift) {
+            shift = result.active;
+            shiftLock = result.locked;
+        } else {
+            ctrl = result.active;
+            ctrlLock = result.locked;
+        }
+        if (result.event == ModifierStateMachine.KeyEventAction.DOWN) {
+            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+        } else if (result.event == ModifierStateMachine.KeyEventAction.UP) {
+            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+        }
+        if (isShift) {
+            shiftKeyUpdateView();
+        } else {
+            controlKeyUpdateView();
+        }
+    }
+
     public void onKeyLongPress(int keyCode) {
         // Process long-click here
         // This is following an onKey()
         InputConnection ic = getCurrentInputConnection();
         if (keyCode == 16) {
-            shiftLock = !shiftLock;
-            if (shiftLock) {
-                shift = true;
-                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT));
-            } else {
-                shift = false;
-                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT));
-            }
-            shiftKeyUpdateView();
+            applyModifierResult(true, ic, ModifierStateMachine.onLongPress(shift, shiftLock));
         }
 
         if (keyCode == 17) {
-            ctrlLock = !ctrlLock;
-            if (ctrlLock) {
-                ctrl = true;
-                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT));
-            } else {
-                ctrl = false;
-                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT));
-            }
-            controlKeyUpdateView();
+            applyModifierResult(false, ic, ModifierStateMachine.onLongPress(ctrl, ctrlLock));
         }
 
         // Space long-press no longer opens the IME picker: the spacebar is now a cursor
@@ -894,7 +893,9 @@ public class CodeBoardIME extends InputMethodService
                     builder.newRow();
                     for (int j = i; j < i + 2; j++) {
                         if (j < slots.size()) {
-                            builder.addKey(slots.get(j));
+                            // Snippet slots draw left-aligned at a reduced size so the START of
+                            // a long snippet is readable (centered text hid it off both edges).
+                            builder.addKey(slots.get(j)).asSnippet();
                             if (j < pins.size()) {
                                 builder.withCornerLabel("📌"); // pinned, not history
                             }
@@ -931,6 +932,7 @@ public class CodeBoardIME extends InputMethodService
         super.onStartInputView(attribute, restarting);
         setInputView(onCreateInputView());
         sEditorInfo = attribute;
+        refreshSuggestion(); // populate the {suggest} key for the field we just entered
     }
 
     public void controlKeyUpdateView() {
@@ -959,6 +961,170 @@ public class CodeBoardIME extends InputMethodService
         for (int i = 0; i < scrollLines; i++) {
             ic.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, 0));
             ic.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_UP, keyCode, 0, 0));
+        }
+    }
+
+    // --- Suggested-word key ({suggest}) ---------------------------------------------------------
+    //
+    // A single button showing the Android spellchecker's correction for the word just typed
+    // ("wont" -> "won't"); tapping it replaces the word. Deliberately NOT a suggestion strip:
+    // one key, on whatever row the user puts {suggest}. All of this is skipped entirely when the
+    // current layout has no {suggest} key.
+
+    @Override
+    public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd,
+                                  int candidatesStart, int candidatesEnd) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+                candidatesStart, candidatesEnd);
+        // Fires after every text change or cursor move: the word before the caret may be new.
+        refreshSuggestion();
+    }
+
+    /**
+     * Looks at the word directly before the cursor (allowing up to two trailing spaces, so the
+     * suggestion survives typing the space after a word) and asks the spellchecker about it.
+     * The async answer lands in onGetSentenceSuggestions.
+     */
+    private void refreshSuggestion() {
+        if (mCurrentKeyboardLayoutView == null || !mCurrentKeyboardLayoutView.hasSuggestionKey()) {
+            return; // no {suggest} key on this layout: skip all spellcheck work
+        }
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) {
+            clearSuggestion();
+            return;
+        }
+        CharSequence beforeSeq = ic.getTextBeforeCursor(48, 0);
+        if (beforeSeq == null) {
+            clearSuggestion();
+            return;
+        }
+        String before = beforeSeq.toString();
+        int end = before.length();
+        int suffixStart = end;
+        while (suffixStart > 0 && before.charAt(suffixStart - 1) == ' ') {
+            suffixStart--;
+        }
+        if (end - suffixStart > 2) {
+            clearSuggestion(); // several spaces back already: that word is old news
+            return;
+        }
+        int wordStart = suffixStart;
+        while (wordStart > 0 && isWordChar(before.charAt(wordStart - 1))) {
+            wordStart--;
+        }
+        String word = before.substring(wordStart, suffixStart);
+        String suffix = before.substring(suffixStart);
+        if (word.length() < 2) {
+            clearSuggestion();
+            return;
+        }
+        if (word.equals(mLastQueriedWord) && suffix.equals(mSuggestionSuffix)) {
+            return; // same word as last time (e.g. the cursor just blinked): keep what we have
+        }
+        mLastQueriedWord = word;
+        mSuggestionWord = word;
+        mSuggestionSuffix = suffix;
+        mSuggestionReplacement = null;
+        mCurrentKeyboardLayoutView.setSuggestion(""); // blank until the spellchecker answers
+        SpellCheckerSession session = getSpellSession();
+        if (session == null) {
+            return; // no spellchecker service enabled on this device
+        }
+        try {
+            session.getSentenceSuggestions(new TextInfo[]{new TextInfo(word)}, 1);
+        } catch (Exception e) {
+            Log.e(getClass().getSimpleName(), "refreshSuggestion: " + e.getMessage());
+        }
+    }
+
+    private static boolean isWordChar(char c) {
+        return Character.isLetter(c) || c == '\'';
+    }
+
+    /** Lazily opens a spellchecker session in the system's spellcheck language. Null when the
+     *  device has no (enabled) spellchecker service. */
+    private SpellCheckerSession getSpellSession() {
+        if (mSpellSession == null) {
+            try {
+                TextServicesManager tsm =
+                        (TextServicesManager) getSystemService(Context.TEXT_SERVICES_MANAGER_SERVICE);
+                if (tsm != null) {
+                    mSpellSession = tsm.newSpellCheckerSession(null, null, this, true);
+                }
+            } catch (Exception e) {
+                Log.e(getClass().getSimpleName(), "getSpellSession: " + e.getMessage());
+            }
+        }
+        return mSpellSession;
+    }
+
+    @Override
+    public void onGetSentenceSuggestions(SentenceSuggestionsInfo[] results) {
+        // The spellchecker's async answer. Take the first suggestion of the first word flagged
+        // as a likely typo; anything else means "nothing to fix" and blanks the key.
+        String suggestion = null;
+        if (results != null) {
+            outer:
+            for (SentenceSuggestionsInfo sentence : results) {
+                if (sentence == null) {
+                    continue;
+                }
+                for (int i = 0; i < sentence.getSuggestionsCount(); i++) {
+                    SuggestionsInfo info = sentence.getSuggestionsInfoAt(i);
+                    if (info == null) {
+                        continue;
+                    }
+                    boolean looksLikeTypo = (info.getSuggestionsAttributes()
+                            & SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO) != 0;
+                    if (looksLikeTypo && info.getSuggestionsCount() > 0) {
+                        suggestion = info.getSuggestionAt(0);
+                        break outer;
+                    }
+                }
+            }
+        }
+        final String result = suggestion;
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                mSuggestionReplacement = result;
+                if (mCurrentKeyboardLayoutView != null) {
+                    mCurrentKeyboardLayoutView.setSuggestion(result == null ? "" : result);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onGetSuggestions(SuggestionsInfo[] results) {
+        // Legacy single-word callback; the sentence variant above is the one that fires.
+    }
+
+    /** The {suggest} key was tapped: replace the word before the cursor with the suggestion.
+     *  Re-checks the actual editor text first, so a stale suggestion can never eat other text. */
+    private void applySuggestion(InputConnection ic) {
+        if (ic == null || mSuggestionReplacement == null || mSuggestionWord == null) {
+            return;
+        }
+        String expected = mSuggestionWord + mSuggestionSuffix;
+        CharSequence before = ic.getTextBeforeCursor(expected.length(), 0);
+        if (before == null || !before.toString().equals(expected)) {
+            clearSuggestion(); // the text moved on since the suggestion was fetched
+            return;
+        }
+        ic.deleteSurroundingText(expected.length(), 0);
+        ic.commitText(mSuggestionReplacement + mSuggestionSuffix, 1);
+        clearSuggestion();
+    }
+
+    private void clearSuggestion() {
+        mSuggestionWord = null;
+        mSuggestionSuffix = "";
+        mSuggestionReplacement = null;
+        mLastQueriedWord = null;
+        if (mCurrentKeyboardLayoutView != null) {
+            mCurrentKeyboardLayoutView.setSuggestion("");
         }
     }
 
@@ -1037,40 +1203,12 @@ public class CodeBoardIME extends InputMethodService
     }
 
     private ThemeInfo setThemeByIndex(KeyboardPreferences keyboardPreferences, int index) {
-        ThemeInfo themeInfo = ThemeDefinitions.Default();
-        switch (index) {
-            case 0:
-                switch (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) {
-                    case Configuration.UI_MODE_NIGHT_YES:
-                        themeInfo = ThemeDefinitions.MaterialDark();
-                        break;
-                    case Configuration.UI_MODE_NIGHT_NO:
-                        themeInfo = ThemeDefinitions.MaterialWhite();
-                        break;
-                }
-                break;
-            case 1:
-                themeInfo = ThemeDefinitions.MaterialDark();
-                break;
-            case 2:
-                themeInfo = ThemeDefinitions.MaterialWhite();
-                break;
-            case 3:
-                themeInfo = ThemeDefinitions.PureBlack();
-                break;
-            case 4:
-                themeInfo = ThemeDefinitions.White();
-                break;
-            case 5:
-                themeInfo = ThemeDefinitions.Blue();
-                break;
-            case 6:
-                themeInfo = ThemeDefinitions.Purple();
-                break;
-            default:
-                themeInfo = ThemeDefinitions.Default();
-                break;
-        }
+        // The index -> theme switch lives ONCE in ThemeDefinitions.byIndex (it was copy-pasted
+        // here and in SettingsFragment and had drifted). "Not day mode" counts as night, which
+        // keeps the old behaviour where UI_MODE_NIGHT_UNDEFINED fell back to the dark default.
+        boolean nightMode = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO;
+        ThemeInfo themeInfo = ThemeDefinitions.byIndex(index, nightMode);
         keyboardPreferences.setBgColor(String.valueOf(themeInfo.backgroundColor));
         keyboardPreferences.setFgColor(String.valueOf(themeInfo.foregroundColor));
         return themeInfo;

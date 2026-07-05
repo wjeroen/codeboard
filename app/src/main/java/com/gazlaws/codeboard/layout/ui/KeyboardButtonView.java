@@ -128,16 +128,20 @@ public class KeyboardButtonView extends View {
     }
 
     private void drawButtonContent(Canvas canvas) {
-        float x = this.getWidth()/2;
-        float y = this.getHeight()/2 + uiTheme.fontHeight/3;
-        canvas.drawText(currentLabel, x, y, uiTheme.foregroundPaint);
+        if (key.info.isSnippet && currentLabel != null && !currentLabel.isEmpty()){
+            drawSnippetLabel(canvas);
+        } else {
+            float x = this.getWidth()/2;
+            float y = this.getHeight()/2 + uiTheme.fontHeight/3;
+            canvas.drawText(currentLabel, x, y, uiTheme.foregroundPaint);
 
-        if (underlineLabel && currentLabel != null && !currentLabel.isEmpty()){
-            // Lock indicator (Ctrl held on): a line under the label, like the caps-lock arrow's.
-            float halfText = uiTheme.foregroundPaint.measureText(currentLabel) / 2;
-            float lineY = y + uiTheme.fontHeight * 0.25f;
-            canvas.drawRect(x - halfText, lineY, x + halfText,
-                    lineY + Math.max(2f, uiTheme.fontHeight * 0.08f), uiTheme.foregroundPaint);
+            if (underlineLabel && currentLabel != null && !currentLabel.isEmpty()){
+                // Lock indicator (Ctrl held on): a line under the label, like the caps-lock arrow's.
+                float halfText = uiTheme.foregroundPaint.measureText(currentLabel) / 2;
+                float lineY = y + uiTheme.fontHeight * 0.25f;
+                canvas.drawRect(x - halfText, lineY, x + halfText,
+                        lineY + Math.max(2f, uiTheme.fontHeight * 0.08f), uiTheme.foregroundPaint);
+            }
         }
 
         if (key.info.cornerLabel != null){
@@ -170,6 +174,22 @@ public class KeyboardButtonView extends View {
             d.setBounds(left,top,right,bottom);
             d.draw(canvas);
         }
+    }
+
+    /**
+     * Clipboard snippet slots: draw the text LEFT-aligned at a reduced size (~2/3 of the key
+     * font), single-line, clipped to the key body. Centered full-size text hid the start of any
+     * long snippet off both edges, which made the slots unreadable.
+     */
+    private void drawSnippetLabel(Canvas canvas) {
+        String text = currentLabel.replace('\n', ' '); // multi-line snippets: show one flat line
+        float pad = uiTheme.buttonBodyPadding * 2.5f;
+        float y = this.getHeight()/2 + uiTheme.snippetPaint.getTextSize()/3;
+        canvas.save();
+        canvas.clipRect(pad, uiTheme.buttonBodyPadding,
+                this.getWidth() - pad, this.getHeight() - uiTheme.buttonBodyPadding);
+        canvas.drawText(text, pad, y, uiTheme.snippetPaint);
+        canvas.restore();
     }
 
     private void drawButtonBody(Canvas canvas) {
@@ -495,12 +515,7 @@ public class KeyboardButtonView extends View {
         // Remember shift for every key (even ones with no shift label) so an open alternates popup
         // can display its characters uppercased to match what will actually be typed.
         this.shiftActive = shiftPressed;
-        if (this.key.info.onShiftLabel != null){
-            String nextLabel = shiftPressed
-                    ? this.key.info.onShiftLabel
-                    : this.key.info.label;
-            setCurrentLabel(nextLabel);
-        }
+        applyModifierLabel(key.info.onShiftLabel, shiftPressed);
         if (key.info.code == 16) {
             Drawable nextIcon;
             if (capsLocked) {
@@ -524,11 +539,8 @@ public class KeyboardButtonView extends View {
             // so the icon and the "SYM" text don't overlap.
             swapIcon(ctrlPressed ? this.key.info.onCtrlIcon : this.key.info.icon);
             setCurrentLabel(ctrlPressed ? "" : this.key.info.label);
-        } else if (this.key.info.onCtrlLabel != null){
-            String nextLabel = ctrlPressed
-                    ? this.key.info.onCtrlLabel
-                    : this.key.info.label;
-            setCurrentLabel(nextLabel);
+        } else {
+            applyModifierLabel(key.info.onCtrlLabel, ctrlPressed);
         }
         boolean nextUnderline = ctrlLocked && key.info.code == 17;
         if (nextUnderline != underlineLabel) {
@@ -539,6 +551,33 @@ public class KeyboardButtonView extends View {
             if (isPopupShowing() && !popupIsGrid) {
                 showPreviewPopup();
             }
+        }
+    }
+
+    /**
+     * The label swap shared by Shift and Ctrl: show the modifier variant while the modifier is
+     * active, the base label otherwise. Keys without a variant label are left alone. (The
+     * icon-vs-label difference between the two modifiers stays in their apply methods.)
+     */
+    private void applyModifierLabel(String modifierLabel, boolean modifierActive) {
+        if (modifierLabel != null){
+            setCurrentLabel(modifierActive ? modifierLabel : key.info.label);
+        }
+    }
+
+    /** The key code this view fires (used to find special keys, e.g. the {suggest} key). */
+    public int getKeyCode() {
+        return key.info.code;
+    }
+
+    /**
+     * For keys whose label changes at runtime (the {suggest} key showing the current spellcheck
+     * correction). Uses equals, not reference identity, because these labels are fresh strings.
+     */
+    public void setDynamicLabel(String label) {
+        String next = label == null ? "" : label;
+        if (!next.equals(currentLabel)){
+            setCurrentLabel(next);
         }
     }
 

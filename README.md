@@ -76,7 +76,12 @@ deciding whether to switch, this is what to expect:
 - **Clipboard history + pins** on the Ctrl+SYM page: 8 slots, your pinned snippets
   first (marked 📌), the rest automatically filled with your most recent copies; a
   Clear key wipes the history. Empty by default; clips flagged sensitive by
-  password managers are never recorded.
+  password managers are never recorded. Snippet text is left-aligned and smaller
+  than the key font, so the start of a long snippet stays readable.
+- **Suggested-word key** (`{suggest}`, not on any default row): a single key that
+  shows the Android spellchecker's correction for the word you just typed
+  ("wont" → "won't"); tap it to apply. Needs a spell checker enabled in the
+  system settings; the key stays blank when there is nothing to fix.
 - **Emoji page** (`{emoji}` key, on the main action row by default): category
   tabs, a scrollable grid, and a recently-used row, with ABC/space/backspace at
   the bottom.
@@ -117,6 +122,8 @@ deciding whether to switch, this is what to expect:
   the app behind it.
 - **Clipboard history + pins (Ctrl+SYM or `{clip}`):** 8 slots, pinned snippets
   first (📌), the rest showing your recent copies; Clear wipes the history.
+- **Suggested-word key** (`{suggest}`): one tap fixes the word you just typed
+  using the Android spellchecker's correction.
 - **Backup and restore:** export every setting and custom symbol row to a JSON
   file, then import it on another device or after a reinstall.
 - **Quality-of-life:** adjustable key size (portrait and landscape separately),
@@ -269,6 +276,13 @@ committed, always keep that in secrets.
   holding repeats. They only scroll where arrow keys scroll (browsers, documents;
   terminals treat arrows as command history instead), so they are not on any
   default row; add them where you want them.
+- **Suggested-word key:** add `{suggest}` to any editable row. After you type a
+  word (and even right after the space that follows it), the key shows the
+  Android spellchecker's correction when the word looks like a typo; tapping the
+  key replaces the word. It stays blank when there is nothing to fix. This uses
+  the system spell checker, so one must be enabled in
+  *System Settings, Languages & input, Spell checker*; without one the key does
+  nothing. It is a single key by design, not a suggestion strip.
 
 ---
 
@@ -295,6 +309,7 @@ Ctrl, space, and Enter).
 | `{emoji}` | Opens the emoji page |
 | `{scrollup}` `{scrolldown}` | Mouse-wheel-style scroll clicks (see the "Scroll lines per click" setting) |
 | `{ghost}` | Toggles ghost mode (transparent keyboard that does not push the app up); ghost icon |
+| `{suggest}` | Shows the spellchecker's correction for the word you just typed; tap to apply |
 
 Example: the default main action row is
 `{esc}{tab}{emoji}{left}{down}{up}{right}{settings}{sym}`; the SYM page's swaps
@@ -494,7 +509,8 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 
 | File | Role |
 |---|---|
-| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), and the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips). |
+| `CodeBoardIME.java` | The IME service. Assembles the keyboard, owns the long-press `Timer`, `onPress` / `onKey` / `onText` / `onKeyLongPress`, and dispatches characters and key events to the active text field. Also hosts the new action codes (settings/emoji/scroll/ghost/clip pages), the emoji page state, ghost mode's `onComputeInsets` override (which reserves only the opaque system navigation bar strip), the clipboard-history listener (`OnPrimaryClipChangedListener` + `recordPrimaryClip`, skipping sensitive clips), and the suggested-word logic (a `SpellCheckerSession` fed from `onUpdateSelection`, applied by `applySuggestion`). The Shift/Ctrl tap and long-press handling goes through one shared `handleModifierTap` / `applyModifierResult` pair, with the decisions made by `ModifierStateMachine`. |
+| `ModifierStateMachine.java` | The pure (no-Android, JVM-testable) three-state Shift/Ctrl logic: tap, double-tap lock, tap-while-locked, long-press, and which raw modifier key event each transition sends. Exists exactly once so the two modifier keys can never drift apart. |
 | `layout/Box.java` | Normalized (0.0 to 1.0) rectangle used to position a key. |
 | `layout/Key.java` | Runtime model of a placed key (its `Box` + its `KeyInfo`). |
 | `layout/Definitions.java` | Concrete key/row definitions: the four base layouts (QWERTY/AZERTY/Dvorak/QWERTZ), the Gboard-style long-press rows (corner symbols + alternates) and bottom row, the arrows row, the copy/paste row, and custom symbol rows (incl. the editable top row; `addCustomRow` attaches digit fraction popups via `addDigitFractionPopup`). Also the **special-key token system**: `TOKENS` (the recognised names), `parseUnits` (splits a row string into characters and `{token}` units), and `addTokenKey` (the registry mapping each token to its key), plus the new action-code constants (`CODE_SETTINGS`, `CODE_EMOJI_PAGE`, `CODE_SCROLL_UP/DOWN`, `CODE_GHOST_MODE`, `CODE_CLIPBOARD_PAGE`). Per-letter long-press is split into shared accent **data** (`letterSymbol` / `letterAccents`) and per-layout **arrangement** (`addLetterKey`, the seam for future per-layout tuning; QWERTY keeps a hand-tuned arrangement inline). `splitCurrentRow` adds the central split gap to rows that have no manual split. |
@@ -509,7 +525,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 | `layout/ui/KeyboardLayoutView.java` | The container `ViewGroup` that lays out all the key views from their `Box` coordinates. |
 | `layout/ui/KeyboardUiFactory.java` | Builds the view hierarchy for a given layout + theme. |
 | `theme/UiTheme.java` | The `Paint`s and colors the views draw with, including `previewBodyPaint` (brighter pressed key / popup cell), `popupSelectedPaint` (the highlighted alternate), and `cornerPaint` (the small corner symbol). |
-| `theme/ThemeDefinitions.java` | The seven built-in theme presets. |
+| `theme/ThemeDefinitions.java` | The seven built-in theme presets, plus `byIndex(index, nightMode)`: THE one mapping from the "Choose Theme" list index to a theme (used by both the keyboard and the settings screen; it used to be copy-pasted in both and had drifted). |
 | `theme/ThemeInfo.java` | Data holder for a single theme's colors. |
 | `theme/IOnFocusListenable.java` | Small focus-callback interface. |
 | `KeyboardPreferences.java` | Every `SharedPreferences` read/write in one place (incl. the editable row texts, scroll lines, ghost opacity, the recent-emojis list, and the clipboard history), plus `exportToJson()` / `importFromJson()` for Backup. |
@@ -525,7 +541,9 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 
 | File | Covers |
 |---|---|
-| `test/.../KeyboardLayoutRowBuilderTest.java` | Pure-JVM unit test of row width distribution. |
+| `test/.../KeyboardLayoutRowBuilderTest.java` | Pure-JVM unit test of row width distribution, plus characterization tests of the split engine (`buildSplit` gap width and equal halves, `insertMidpointGap` marker placement, the max-width cutoff). |
+| `test/.../ModifierStateMachineTest.java` | Pure-JVM characterization of the full Shift/Ctrl tap / double-tap / lock / long-press transition table. |
+| `test/.../DefinitionsParseUnitsTest.java` | Pure-JVM characterization of the custom-row token parser (tokens vs literal characters vs lone/unknown braces). |
 | `androidTest/.../DefinitionsTest.java` | Layout definitions (instrumented). |
 | `androidTest/.../KeyboardLayoutBuilderTest.java` | Layout builder (instrumented). |
 | `androidTest/.../MainActivityTest.java` | Main activity (instrumented). |
@@ -538,7 +556,7 @@ onTouchEvent(ACTION_UP) ───► animateRelease()  (drop the key view back)
 |---|---|
 | Application ID | `com.gazlaws.codeboard.fork` (distinct from the original `com.gazlaws.codeboard`, so both can be installed side by side) |
 | App name | "CodeBoard Fork" (placeholder, rename in `res/values/strings.xml`) |
-| Version | 6.2.2 (versionCode 27) |
+| Version | 6.3.0 (versionCode 28) |
 | Min SDK | 23 (Android 6.0) |
 | Target SDK | 35 |
 | Compile SDK | 34 |

@@ -8,6 +8,7 @@ import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.gazlaws.codeboard.layout.Definitions;
 import com.gazlaws.codeboard.theme.UiTheme;
 
 public class KeyboardLayoutView extends ViewGroup {
@@ -53,6 +54,25 @@ public class KeyboardLayoutView extends ViewGroup {
     public void applyCtrlModifier(boolean ctrlPressed, boolean ctrlLocked){
         for (KeyboardButtonView button : getKeyboardButtons()){
             button.applyCtrlModifier(ctrlPressed, ctrlLocked);
+        }
+    }
+
+    /** True if this layout holds a {suggest} key, so the IME can skip spellcheck work otherwise. */
+    public boolean hasSuggestionKey(){
+        for (KeyboardButtonView button : getKeyboardButtons()){
+            if (button.getKeyCode() == Definitions.CODE_SUGGESTION){
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Shows the spellchecker's correction on the {suggest} key(s); an empty string blanks them. */
+    public void setSuggestion(String text){
+        for (KeyboardButtonView button : getKeyboardButtons()){
+            if (button.getKeyCode() == Definitions.CODE_SUGGESTION){
+                button.setDynamicLabel(text);
+            }
         }
     }
 

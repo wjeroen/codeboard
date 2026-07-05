@@ -81,6 +81,13 @@ public class KeyInfo {
     public int popupColumns;
 
     /**
+     * Clipboard snippet slot: draw the label LEFT-aligned at a reduced font size, clipped to
+     * the key, so the start of a long snippet stays readable (a centered full-size label hid
+     * it off both edges).
+     */
+    public boolean isSnippet;
+
+    /**
      * Spacer/gap: reserves horizontal space in its row but renders no key (no view, no
      * touch target). Used to inset a row, e.g. half-key gaps on the ends of the home row.
      */

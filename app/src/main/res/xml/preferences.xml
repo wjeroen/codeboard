@@ -121,7 +121,7 @@
         <Preference
             android:key="token_help"
             android:selectable="false"
-            android:summary="Every row text below accepts special keys as tokens: {esc} {tab} {sym} {clip} {left} {right} {up} {down} {home} {end} {pgup} {pgdn} {ins} {del} {f1}…{f12} {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp} {settings} {emoji} {scrollup} {scrolldown} {ghost}. Any other character stays a normal key. Empty rows are hidden (the bottom rows keep their fixed Ctrl, space and Enter). Only the letter rows, Shift, Ctrl, Space, Enter and Backspace are fixed."
+            android:summary="Every row text below accepts special keys as tokens: {esc} {tab} {sym} {clip} {left} {right} {up} {down} {home} {end} {pgup} {pgdn} {ins} {del} {f1}…{f12} {selectall} {cut} {copy} {paste} {undo} {redo} {space} {enter} {bksp} {settings} {emoji} {scrollup} {scrolldown} {ghost} {suggest}. Any other character stays a normal key. Empty rows are hidden (the bottom rows keep their fixed Ctrl, space and Enter). Only the letter rows, Shift, Ctrl, Space, Enter and Backspace are fixed. {suggest} is a single key showing the spellchecker's correction for the word you just typed; tap it to apply."
             android:title="Special keys in custom rows" />
     </PreferenceCategory>
     <PreferenceCategory android:title="Main page rows">

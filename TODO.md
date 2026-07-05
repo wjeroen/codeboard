@@ -31,52 +31,32 @@ actually works (architecture, codebase map, build and install) is in the
       action/nav/F-key/bottom rows, the action row splitting, and ghost mode reserving only
       the navigation-bar strip. (Shift/Ctrl three-state visuals, the Ctrl double-tap lock, and
       the SYM->clipboard icon swap were confirmed on the inner screen in v6.2.2.)
-- [ ] **Characterization tests before the risky refactor steps** (SAFETY NET; gates the risky
-      parts of the refactor item below). "Characterization test" = a test that pins down what the
-      code does TODAY, so a refactor that is supposed to change nothing trips a red light the
-      moment it changes a result. Write these only for the pieces that are actually pure and
-      JVM-testable:
-      - Split engine: extend `KeyboardLayoutRowBuilderTest` to cover `buildSplit` /
-        `insertMidpointGap` (gap width, equal half widths, where the marker lands). Protects any
-        row / split unification (incl. the letter-row stagger item).
-      - Token parser: `Definitions.parseUnits` (tokens vs literal chars vs lone/unknown braces).
-        Pure and easy. Protects the row-customization logic.
-      - Modifier state machine: FIRST pull the pure decision (given state + tap -> next state) out
-        of `CodeBoardIME.onKey` cases 16/17, THEN unit-test it. That extraction IS step one of the
-        Shift/Ctrl merge, not separate work.
-      (Prefs serialization is testable too but needs Robolectric or an instrumented test for
-      SharedPreferences, so it is lower priority.)
-- [ ] **Consolidate duplicated / consistency-sensitive logic** (code health, the structural
-      half of the fix for the "changes only land in one spot" pattern). **CONDITIONAL:** the
-      logic-heavy steps that can silently break (step 1, the Shift/Ctrl state machine, and any
-      row/split unification such as the letter-row stagger) must wait until the characterization
-      tests above exist. The trivial mechanical steps (step 2 theme dedup, step 3 view-method
-      sharing) do NOT need tests first, just an on-device check. Do it INCREMENTALLY and verify
-      each step on device. Best candidates, highest value first:
-      1. Shift vs Ctrl tap/lock logic in `CodeBoardIME.onKey` (cases 16 and 17) are now mirror
-         images. Extract one `handleModifierTap(isShift)` so they can never drift again (this is
-         the block that has bitten us repeatedly).
-      2. `setThemeByIndex` is copy-pasted in `CodeBoardIME` and `SettingsFragment` (same 7-case
-         switch). Move it to one place (e.g. `ThemeDefinitions.byIndex(int)`).
-      3. `applyShiftModifier` / `applyCtrlModifier` in `KeyboardButtonView` are parallel; share
-         the common parts, keep the icon-vs-label difference.
-      LEAVE the four per-layout row methods duplicated on purpose (they differ by design; the
-      per-layout arrangement is a wanted seam, see the QWERTY/AZERTY/Dvorak/QWERTZ items). Rule:
-      unify what is the same by accident, keep what is different on purpose. Not urgent (the app
-      works), so never let it jump ahead of an actual bug.
+- [ ] **On-device check of the v6.3.0 batch** on BOTH screens:
+      - The **suggested-word key**: add `{suggest}` to a row in settings, type "wont" or
+        "pottoes", check the correction appears on the key and that a tap applies it (also right
+        after typing the trailing space). NOTE: needs a spellchecker enabled in
+        *System Settings > Languages & input > Spell checker*; if none is enabled the key just
+        stays blank.
+      - The **clipboard page**: snippet text now left-aligned at ~2/3 font, so the START of long
+        snippets is readable; pins still show 📌; empty slots still blank.
+      - **Shift/Ctrl behave exactly as before** (tap / double-tap lock / tap-while-locked clears /
+        long-press locks) - their logic moved into the shared `ModifierStateMachine` (JVM-tested,
+        but the wiring deserves a real-device sanity pass).
+      - **Themes**: pick each theme once; "System Default" from the settings screen now follows
+        dark mode (it previously always seeded the dark colors - that was the drift the dedup
+        fixed).
 - [ ] Install the CI-built `codeboard-debug` APK on a real device and smoke-test
       the two never-run app changes (Backup export/import, third SYM row fix).
       The CI build is green; this is the on-device check.
-- [ ] **Test the non-QWERTY layouts on a device** (AZERTY, Dvorak, QWERTZ). They got
-      the Gboard treatment (corner symbols, accent popups, splitting) but only QWERTY
-      has been used in practice. Likely rough spots: which corner symbol sits on which
-      key, the default-cell position per key, and how each row splits. The shared accent
-      data is fine; only the per-layout *arrangement* (`addLetterKey`) may need tuning.
-- [ ] **Per-layout long-press arrangement** (follow-up to the above): right now every
-      non-QWERTY layout uses one generic arrangement (symbol first, then accents, ≤6
-      columns). The seam to customise per layout is `Definitions.addLetterKey`; the
-      shared accent data is in `letterSymbol`/`letterAccents`. Decide per layout where
-      the default cell should sit (Gboard puts it nearest the key's screen position).
+- [ ] **Tune the non-QWERTY long-press POPUP arrangements** (AZERTY, Dvorak, QWERTZ).
+      Splitting looks okay on all of them (confirmed on device, 2026-07-04) - what is NOT right
+      yet is the long-press popup grid: every non-QWERTY layout uses one generic arrangement
+      (symbol first, then accents, ≤6 columns), so the characters sit in positions that don't
+      look good / don't put the default cell where the finger is. The shared accent DATA
+      (`letterSymbol`/`letterAccents`) is fine; the per-layout ARRANGEMENT is the part to tune.
+      The seam is `Definitions.addLetterKey` (QWERTY's hand-tuned arrangement in
+      `addGboardQwertyRows` is the reference; Gboard puts the default cell nearest the key's
+      screen position).
 
 ### Features to Implement
 
@@ -87,14 +67,31 @@ actually works (architecture, codebase map, build and install) is in the
 - [ ] **AI reword + an AI-prompts page** (copy DictateKeyboard's functionality but in our own UI:
       send the selected text to an LLM with the user's own API key, paste back the result; plus a
       page of preset prompt buttons). Pull the current Claude API details when building it.
-- [ ] **Suggested-word button**: a SINGLE button (not a suggestion strip) showing the correction
-      from Android's spellcheck, so a tap fixes "wont"->"won't", "pottoes"->"potatoes".
+- [ ] **Korean (Hangul) characters on the QWERTY keys** (an opt-in setting, purely for fun; it
+      deliberately diverges from the standard Korean *dubeolsik* layout by mapping jamo onto their
+      closest Latin-alphabet cousins, e.g. g→ㄱ, n→ㄴ; tense/compound relatives like ㄲ can sit as
+      extra long-press alternatives on the same key). Two phases:
+      1. **Phase 1 - jamo as long-press alternates, no combining** (small): a setting that swaps
+         the IPA characters in the letter popups (`letterAccents`) for Hangul jamo. Mostly data
+         entry on the existing popup system. LIMITATION: taps output disconnected jamo (ㅎㅏㄴ,
+         not 한), because the keyboard only ever `commitText`s final characters - to a Korean
+         reader that looks broken, so phase 1 is a stepping stone / single-letter tool.
+      2. **Phase 2 - a real Hangul automaton** (a proper feature, roughly emoji-page sized): a
+         state machine that composes jamo into syllable blocks via `setComposingText` (the
+         "still building this" underlined mode), finalizing the block on any other key, cursor
+         move, or page switch. Must handle compound vowels (ㅗ+ㅏ=ㅘ), compound tails (ㄱ+ㅅ=ㄳ),
+         the carry-over case (한 + vowel -> 하나), and per-jamo backspace. Keep it scoped to the
+         Korean mode only, so the rest of the keyboard keeps its commit-immediately behaviour
+         (see the README architecture notes on why commitText suits a coding keyboard).
 - [ ] **Visual row-builder UI** (the "deluxe" version of the token foundation): a settings screen
       that builds a custom row by picking keys from a palette instead of typing `{tokens}`.
 - [ ] **Apply the split stagger to QWERTZ / AZERTY / Dvorak** once QWERTY is confirmed good on a
       device. QWERTY has the hand-tuned 0.4 inset; the others currently split without it. Doing this
       also brings their bottom row (Ctrl/comma/period/Enter) into line, since the shared bottom row
-      is now sized to the staggered Shift/Backspace width.
+      is now sized to the staggered Shift/Backspace width. NOTES (2026-07-04): the split engine now
+      has characterization tests (`KeyboardLayoutRowBuilderTest`), so this refactor has its safety
+      net; and the user reports the un-staggered split already looks okay on those layouts, so this
+      is optional polish, not a fix.
 - [ ] **Feature E: clipboard history** (medium-large, not yet designed). Replace the
       current fixed setup (7 manually-set pins plus the single current clipboard) with a
       real, growing history of recently copied items you can scroll and paste from on the
@@ -116,6 +113,35 @@ actually works (architecture, codebase map, build and install) is in the
 ---
 
 ## Completed Recently
+- [x] **Suggested-word key, clipboard readability, dedup refactor + its test safety net**
+      (2026-07-04, v6.3.0, versionCode 28; compiled + JVM tests green, on-device check pending,
+      see High Priority):
+      - **Suggested-word key (`{suggest}`)**: a SINGLE key (not a suggestion strip) showing the
+        Android spellchecker's correction for the word just typed ("wont" -> "won't"); tapping it
+        replaces the word (kept safe: it re-reads the editor text first, so a stale suggestion
+        can never eat other text; survives up to two trailing spaces). Not on any default row;
+        all spellcheck work is skipped when no {suggest} key is on the current layout. Blank when
+        there is nothing to fix or no system spellchecker is enabled.
+      - **Clipboard page readability**: snippet slots now draw their text LEFT-aligned at ~2/3 of
+        the key font, clipped to the key (was: centered full-size, which hid the start of long
+        snippets off both edges); newlines shown as spaces (`KeyInfo.isSnippet`,
+        `UiTheme.snippetPaint`, `KeyboardButtonView.drawSnippetLabel`).
+      - **Characterization tests** (37 JVM tests, all green): `ModifierStateMachineTest` pins the
+        full Shift/Ctrl tap/double-tap/lock/long-press table (quirks included);
+        `DefinitionsParseUnitsTest` pins the token parser (tokens vs literals vs lone/unknown
+        braces; `parseUnits` made package-visible for it); `KeyboardLayoutRowBuilderTest` gained
+        9 split-engine tests (`buildSplit` gap width + equal halves + clamping,
+        `insertMidpointGap` marker position by width, the 12.5-unit cutoff).
+      - **Consolidated the duplicated logic** (the "changes only land in one spot" fix):
+        1. Shift/Ctrl tap+long-press logic extracted into the pure `ModifierStateMachine` and one
+           shared `handleModifierTap(isShift)` / `applyModifierResult` pair in `CodeBoardIME` -
+           the old mirror-image cases 16/17 are gone and can never drift again.
+        2. The theme index switch now lives ONCE in `ThemeDefinitions.byIndex`; the copies in
+           `CodeBoardIME` and `SettingsFragment` HAD already drifted (the settings copy ignored
+           dark mode for "System Default") - both now follow the system dark-mode flag.
+        3. `applyShiftModifier`/`applyCtrlModifier` share the label swap via
+           `applyModifierLabel`; the icon-vs-label difference stays deliberate.
+        The four per-layout row methods stay duplicated on purpose (wanted seam).
 - [x] **Ctrl = Shift parity, clipboard icon, reverted auto-fit** (2026-07-03, v6.2.2):
       - **Ctrl now behaves exactly like Shift**: the same three-state tap logic (tap = one-shot,
         double-tap = lock, tap-while-locked = clear, long-press = lock). Previously Ctrl only
@@ -384,8 +410,8 @@ symbols, alternates grid, press preview, split keyboard, spacebar cursor) and th
 custom-row token foundation (with the settings/emoji/scroll/ghost keys) are done,
 see Completed Recently and the README "Long-press reference" / architecture
 section for how they work. The open features (**clipboard history (Feature E)**,
-**AI reword**, **suggested-word button**) still need a design pass before they
-get a plan here.
+**AI reword**, **the Hangul automaton (Korean phase 2)**) still need a design
+pass before they get a plan here.
 
 Tunables worth revisiting after on-device testing (all in code, easy to change):
 - Split central gap: computed per-build by `CodeBoardIME.computeSplitGap` so each half is
