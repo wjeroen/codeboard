@@ -106,7 +106,7 @@ deciding whether to switch, this is what to expect:
 - **Settings key** (`{settings}`, on both action rows by default): opens the
   app's settings straight from the keyboard.
 - Plus fixes: symbol-row defaults, a third symbol row, the settings banner overlap.
-- **Planned:** an advanced clipboard history (see [`TODO.md`](./TODO.md)).
+- **Planned:** an advanced clipboard history.
 
 ## Features
 
@@ -381,7 +381,7 @@ gets typed.
 > The tables below are the **QWERTY** reference. AZERTY, Dvorak, and QWERTZ share the
 > same per-letter accents (a letter's accents follow the letter, not its position), but
 > their popup *arrangement* (which cell is the default, column count) is generic for now
-> and may be tuned per layout later. See [`TODO.md`](./TODO.md).
+> and may be tuned per layout later.
 
 **Number keys** (the top row is the editable "Number/symbol row" setting, default
 `` `1234567890-= ``; any digit, wherever it lands, holds for its superscript default plus
